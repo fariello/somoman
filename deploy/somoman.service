@@ -1,0 +1,15 @@
+[Unit]
+Description=somoman — Solo Model Manager
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gfariello
+WorkingDirectory=/home/gfariello/VC/somoman
+ExecStart=/home/gfariello/venv/p3.14/bin/somoman serve --config /home/gfariello/.config/somoman/config.toml
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

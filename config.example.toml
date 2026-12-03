@@ -1,0 +1,79 @@
+# somoman — Solo Model Manager configuration
+# Copy to config.toml (or ~/.config/somoman/config.toml) and edit.
+
+[server]
+host = "127.0.0.1"
+port = 8888
+# URL prefix when served behind a reverse proxy (e.g. "/internal/models" or "/")
+base_path = "/internal/models"
+# Public base URL used to build the Google OAuth redirect URI (e.g. "https://msi.nt.fariel.com")
+# If empty, somoman infers scheme/host from incoming request headers.
+public_origin = ""
+# Directory for storing profiles, hashed API keys, and logs
+data_dir = "~/.local/share/somoman"
+
+[network]
+# Optional IP access control (empty allow_cidrs allows all IPs)
+allow_cidrs = ["127.0.0.1/32", "::1/128", "192.168.1.0/24"]
+deny_ips = ["192.168.1.1"]
+# Trust X-Forwarded-For / X-Real-IP / X-Forwarded-Proto only from these proxy IPs
+trusted_proxies = ["127.0.0.1", "::1"]
+
+[storage]
+models_dir = "/supafast/models"
+# Minimum free space (in GiB) required on the target drive before and during downloads
+min_free_gb = 1.0
+
+[runners.llama_cpp]
+binary = "~/tools/llama.cpp/llama-b12755/llama-server"
+lib_dir = "~/tools/llama.cpp/llama-b12755"
+default_port = 8080
+
+[runners.colibri]
+launcher = "~/VC/colibri/c/coli"
+c_dir = "~/VC/colibri/c"
+python = "~/venv/p3.14/bin/python3"
+default_port = 8000
+
+[auth]
+# Web UI authentication mode: "oauth" (recommended) or "none" (trusted local-only use)
+web_mode = "oauth"
+# Require scoped Bearer API keys for /api/* requests without a logged-in web session
+require_api_key = true
+# Single-user owner email shared across all enabled OAuth providers (can be overridden per provider)
+allowed_email = ""
+# Session lifetime in hours
+session_ttl_hours = 168
+# Set to true when served over HTTPS so session cookies include the Secure flag
+cookie_secure = false
+# Optional fixed secret (hex); if empty, somoman auto-generates and saves one in data_dir
+session_secret = ""
+
+# Enabled now: Google OAuth 2.0 (PKCE)
+# Redirect URI: <public_origin><base_path>/auth/google/callback
+[auth.providers.google]
+enabled = true
+client_id = ""
+client_secret = ""
+
+# Ready to enable anytime — uncomment and fill in credentials:
+#
+# Redirect URI: <public_origin><base_path>/auth/github/callback
+# [auth.providers.github]
+# enabled = true
+# client_id = ""
+# client_secret = ""
+# allowed_usernames = ["your-github-handle"]
+#
+# Redirect URI: <public_origin><base_path>/auth/microsoft/callback
+# [auth.providers.microsoft]
+# enabled = true
+# client_id = ""
+# client_secret = ""
+# tenant = "common"
+#
+# Redirect URI: <public_origin><base_path>/auth/facebook/callback
+# [auth.providers.facebook]
+# enabled = true
+# client_id = ""
+# client_secret = ""

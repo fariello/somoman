@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "somoman"
+version = "0.1.0"
+description = "Solo Model Manager — single-user web UI and scoped API for managing local LLM models across GPUs and CPUs"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "huggingface_hub>=0.25.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+somoman = "somoman.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["somoman*"]
+
+[tool.setuptools.package-data]
+somoman = ["static/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

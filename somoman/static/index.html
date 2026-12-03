@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>somoman — Solo Model Manager</title>
+<style>
+  :root {
+    --bg: #0c0f16;
+    --panel: #141925;
+    --panel-2: #1b2232;
+    --border: #283248;
+    --text: #e6edf7;
+    --muted: #8b9bb8;
+    --accent: #4f9cff;
+    --accent-2: #7c5cff;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.45; }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 20px; }
+
+  /* Login screen */
+  .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .login-card {
+    width: 100%; max-width: 460px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  }
+  .login-card h1 { margin: 0 0 6px; font-size: 22px; }
+  .login-card p { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+  .google-btn {
+    display: inline-flex; width: 100%; align-items: center; justify-content: center; gap: 10px;
+    padding: 12px 16px; border-radius: 10px; background: #fff; color: #111827;
+    font-weight: 700; font-size: 14px; text-decoration: none; border: none; cursor: pointer;
+  }
+  .google-btn:hover { background: #e5e7eb; }
+  .setup-box {
+    margin-top: 16px; padding: 12px; border-radius: 10px; background: rgba(245,158,11,.1);
+    border: 1px solid rgba(245,158,11,.35); font-size: 12.5px; color: #fde68a;
+  }
+  .setup-box code { font-family: var(--mono); color: #fff; word-break: break-all; }
+
+  header {
+    display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+    margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+  }
+  .title-block h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+  .title-block .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: var(--panel);
+  }
+  .pill.green { color: var(--green); border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.1); }
+  .pill.amber { color: var(--amber); border-color: rgba(245,158,11,.35); background: rgba(245,158,11,.1); }
+  .pill.red { color: var(--red); border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.1); }
+  .pill.blue { color: var(--accent); border-color: rgba(79,156,255,.35); background: rgba(79,156,255,.1); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .tab-btn {
+    padding: 8px 16px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--muted); font-weight: 650; font-size: 13px; cursor: pointer;
+  }
+  .tab-btn:hover { color: var(--text); border-color: var(--accent); }
+  .tab-btn.active { background: rgba(79,156,255,.16); color: var(--text); border-color: var(--accent); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .metric-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .metric-val { font-size: 17px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .metric-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .bar { height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .3s; }
+
+  .inst-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+  .inst-row {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    border-left: 3px solid var(--accent);
+  }
+  .inst-meta { flex: 1; min-width: 260px; }
+  .inst-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+  .inst-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 5px; font-size: 12.5px; }
+  .inst-links a { color: var(--accent); text-decoration: none; font-family: var(--mono); }
+  .inst-links a:hover { text-decoration: underline; }
+  .inst-cmd {
+    margin-top: 6px; font-family: var(--mono); font-size: 11px; color: var(--muted);
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px;
+    overflow-x: auto; white-space: nowrap;
+  }
+
+  .grid { display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .section-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+
+  .model-list { display: flex; flex-direction: column; gap: 8px; }
+  .model-item {
+    border: 1px solid var(--border); background: var(--panel-2); border-radius: 10px;
+    padding: 11px 12px; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .model-item:hover { border-color: var(--accent); }
+  .model-item.selected { border-color: var(--accent); background: rgba(79,156,255,.12); }
+  .model-name { font-weight: 650; font-size: 14px; word-break: break-word; }
+  .model-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .tag {
+    font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--bg);
+    color: var(--muted); border: 1px solid var(--border); font-family: var(--mono);
+  }
+  .tag.cuda { color: #7dd3fc; border-color: rgba(125,211,252,.3); }
+  .tag.colibri { color: #c4b5fd; border-color: rgba(196,181,253,.3); }
+  .tag.vision { color: #86efac; border-color: rgba(134,239,172,.3); }
+  .tag.def { color: #fde68a; border-color: rgba(245,158,11,.35); }
+
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 5px; position: relative; }
+  .field.wide { grid-column: 1 / -1; }
+  .field.span2 { grid-column: span 2; }
+  @media (max-width: 680px) { .field.span2 { grid-column: 1 / -1; } }
+  .field label {
+    font-size: 12px; color: var(--muted); font-weight: 600;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .field input[type="text"], .field input[type="number"] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: var(--mono); width: 100%;
+  }
+  .field input:focus { outline: none; border-color: var(--accent); }
+  .checks { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+  .check {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; cursor: pointer;
+    padding: 5px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg);
+  }
+  .check:hover { border-color: var(--accent); }
+  .check input { width: 15px; height: 15px; accent-color: var(--accent); }
+
+  /* Custom rich dropdown with per-option floating popups */
+  .rich-select { position: relative; width: 100%; }
+  .rich-trigger {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: var(--mono);
+    cursor: pointer; text-align: left; font-weight: 500;
+  }
+  .rich-trigger:hover, .rich-select.open .rich-trigger { border-color: var(--accent); background: #0f1522; }
+  .rich-trigger-main { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
+  .rich-trigger-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rich-caret { color: var(--muted); font-size: 11px; flex-shrink: 0; }
+  .rich-menu {
+    display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+    min-width: 260px; max-height: 320px; overflow-y: auto;
+    background: #101624; border: 1px solid var(--accent); border-radius: 10px;
+    box-shadow: 0 16px 40px rgba(0,0,0,.65); z-index: 60; padding: 4px;
+  }
+  .rich-select.open .rich-menu { display: block; }
+  .rich-opt {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-radius: 7px; cursor: pointer; font-size: 13px;
+  }
+  .rich-opt:hover { background: rgba(79,156,255,.16); }
+  .rich-opt.selected { background: rgba(79,156,255,.24); font-weight: 650; }
+  .rich-opt-left { display: flex; flex-direction: column; min-width: 0; }
+  .rich-opt-title { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+  .rich-opt-sub { font-family: var(--sans); font-size: 11.5px; color: var(--muted); }
+  .opt-badge {
+    font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    white-space: nowrap; flex-shrink: 0; font-family: var(--sans);
+  }
+  .opt-badge.good { color: #86efac; background: rgba(34,197,94,.14); border: 1px solid rgba(34,197,94,.35); }
+  .opt-badge.warn { color: #fcd34d; background: rgba(245,158,11,.14); border: 1px solid rgba(245,158,11,.35); }
+  .opt-badge.slow { color: #fca5a5; background: rgba(239,68,68,.14); border: 1px solid rgba(239,68,68,.35); }
+  .opt-badge.info { color: #93c5fd; background: rgba(79,156,255,.14); border: 1px solid rgba(79,156,255,.35); }
+
+  .hint-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 17px; height: 17px; border-radius: 50%; font-size: 11px; font-weight: 700;
+    background: var(--panel-2); color: var(--accent); border: 1px solid var(--border);
+    cursor: help; user-select: none; flex-shrink: 0;
+  }
+  .hint-btn:hover { background: rgba(79,156,255,.2); border-color: var(--accent); }
+
+  .ste-popover {
+    position: fixed; display: none; width: 350px; max-width: calc(100vw - 24px);
+    background: #0d1320; border: 1px solid var(--accent); border-radius: 12px;
+    padding: 13px 15px; box-shadow: 0 20px 50px rgba(0,0,0,.74); z-index: 120; pointer-events: none;
+  }
+  .ste-popover.visible { display: block; }
+  .ste-pop-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 8px; padding-bottom: 7px; border-bottom: 1px solid var(--border);
+  }
+  .ste-pop-title { font-size: 13.5px; font-weight: 700; color: var(--text); }
+  .ste-pop-body p { margin: 0 0 7px 0; font-size: 12.5px; color: #d5e0f0; line-height: 1.5; }
+  .ste-pop-body p:last-child { margin-bottom: 0; }
+  .ste-pop-facts {
+    margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 11.5px;
+  }
+  .ste-fact-k { color: var(--muted); display: block; font-size: 10.5px; text-transform: uppercase; }
+  .ste-fact-v { color: var(--text); font-weight: 650; }
+
+  .notes {
+    font-size: 12.5px; color: var(--muted); background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 11px; margin-bottom: 14px;
+  }
+  .preview {
+    font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px; color: #a5f3fc; overflow-x: auto; white-space: pre-wrap;
+    word-break: break-all; margin: 12px 0;
+  }
+  .save-prof-bar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px;
+    padding: 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border);
+  }
+  .save-prof-bar input[type="text"] {
+    flex: 1; min-width: 170px; background: var(--panel); color: var(--text);
+    border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 13px;
+  }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+  button {
+    font-family: var(--sans); font-weight: 650; font-size: 13px; border-radius: 8px;
+    padding: 9px 15px; cursor: pointer; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); transition: opacity .15s, background .15s;
+  }
+  button:hover { background: #242e44; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #08111f; }
+  button.primary:hover { background: #6aaeff; }
+  button.danger { background: rgba(239,68,68,.15); border-color: rgba(239,68,68,.5); color: #fca5a5; }
+  button.danger:hover { background: rgba(239,68,68,.28); }
+  button.sm { padding: 5px 10px; font-size: 12px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  .mono { font-family: var(--mono); }
+
+  .token-reveal {
+    margin: 12px 0; padding: 12px; border-radius: 10px; background: rgba(34,197,94,.1);
+    border: 1px solid rgba(34,197,94,.4); font-size: 13px;
+  }
+  .token-reveal code {
+    display: block; margin-top: 6px; padding: 8px; background: var(--bg);
+    border-radius: 6px; font-family: var(--mono); color: #86efac; word-break: break-all;
+  }
+
+  .logs-panel { margin-top: 16px; }
+  pre.logbox {
+    margin: 0; background: #070a10; border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; font-family: var(--mono); font-size: 12px; color: #cbd5e1;
+    max-height: 280px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .toast {
+    position: fixed; bottom: 18px; right: 18px; background: var(--panel-2);
+    border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px;
+    font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.45); display: none; z-index: 99;
+  }
+</style>
+</head>
+<body>
+
+<div id="loginView" class="login-wrap" style="display:none;">
+  <div class="login-card">
+    <h1>somoman</h1>
+    <p>Solo Model Manager. Sign in with your authorized account to control local models, profiles, downloads, and API keys.</p>
+    <div id="loginProviders" style="display:flex; flex-direction:column; gap:10px;"></div>
+    <div id="oauthSetupHint" class="setup-box" style="display:none;"></div>
+  </div>
+</div>
+
+<div id="appView" class="wrap" style="display:none;">
+  <header>
+    <div class="title-block">
+      <h1>somoman <span style="font-weight:400; color:var(--muted); font-size:14px;">Solo Model Manager</span></h1>
+      <div class="sub">Hover any setting or dropdown option to read a plain-English explanation</div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <span class="pill blue" id="userPill">Single-user</span>
+      <span class="pill" id="refreshPill">Live</span>
+      <button class="sm" id="logoutBtn" onclick="logout()" style="display:none;">Sign Out</button>
+    </div>
+  </header>
+
+  <section class="metrics" id="hardwareCards"></section>
+
+  <section class="inst-list" id="instancesList"></section>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="switchTab('models', this)">Models &amp; Run</button>
+    <button class="tab-btn" onclick="switchTab('profiles', this)">Profiles</button>
+    <button class="tab-btn" onclick="switchTab('downloads', this)">Download / Install</button>
+    <button class="tab-btn" onclick="switchTab('keys', this)">API Keys &amp; Settings</button>
+  </nav>
+
+  <!-- TAB 1: Models & Run -->
+  <div id="tab-models" class="tab-pane active">
+    <div class="grid">
+      <section class="card">
+        <div class="section-head">
+          <h2>Installed Models</h2>
+          <button class="sm" onclick="loadModels(true)">Rescan</button>
+        </div>
+        <div class="model-list" id="modelList">Loading…</div>
+      </section>
+      <section class="card">
+        <div class="section-head">
+          <h2 id="editorTitle">Select a model</h2>
+          <button class="sm" id="resetDefaultsBtn" onclick="resetDefaults()" style="display:none">Reset Defaults</button>
+        </div>
+        <div id="editorBody" style="color:var(--muted); font-size:13px;">
+          Choose a model on the left to configure GPU/CPU placement, context size, parallel slots, or save a named profile.
+        </div>
+      </section>
+    </div>
+    <section class="card logs-panel">
+      <div class="section-head">
+        <h2>Server Log <span id="logTargetLabel" style="color:var(--muted); font-weight:400; font-size:12px;"></span></h2>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <label class="check" style="padding:3px 8px; font-size:12px; color:var(--muted);">
+            <input type="checkbox" id="autoScrollLog" checked /> Auto-scroll
+          </label>
+          <button class="sm" onclick="refreshLogs()">Refresh</button>
+        </div>
+      </div>
+      <pre class="logbox" id="logBox">(waiting for logs…)</pre>
+    </section>
+  </div>
+
+  <!-- TAB 2: Profiles -->
+  <div id="tab-profiles" class="tab-pane">
+    <section class="card">
+      <div class="section-head">
+        <h2>Saved Model Profiles &amp; Defaults</h2>
+        <button class="sm" onclick="loadProfiles()">Refresh</button>
+      </div>
+      <div id="profilesTable">Loading…</div>
+    </section>
+  </div>
+
+  <!-- TAB 3: Download / Install -->
+  <div id="tab-downloads" class="tab-pane">
+    <section class="card" style="margin-bottom:16px;">
+      <div class="section-head">
+        <h2>Download Model from Hugging Face</h2>
+        <span class="pill blue" id="diskGuardPill">Free reserve: —</span>
+      </div>
+      <div class="form-grid" style="margin-bottom:12px;">
+        <div class="field span2">
+          <label><span>Hugging Face Repo (owner/repo)</span></label>
+          <input type="text" id="hfRepoInput" placeholder="HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive" />
+        </div>
+        <div class="field">
+          <label><span>Target Folder Name (optional)</span></label>
+          <input type="text" id="hfSubdirInput" placeholder="auto from repo name" />
+        </div>
+        <div class="field" style="justify-content:flex-end;">
+          <button class="primary" id="inspectRepoBtn" onclick="inspectRepo()">Inspect Repo Files</button>
+        </div>
+      </div>
+      <div id="repoInspectResult"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-head">
+        <h2>Download Jobs</h2>
+        <button class="sm" onclick="refreshDownloads()">Refresh</button>
+      </div>
+      <div id="downloadJobsList" style="color:var(--muted); font-size:13px;">No downloads yet.</div>
+    </section>
+  </div>
+
+  <!-- TAB 4: API Keys & Settings -->
+  <div id="tab-keys" class="tab-pane">
+    <div class="grid" style="grid-template-columns: 1fr 1fr;">
+      <section class="card">
+        <div class="section-head"><h2>Create Scoped API Key</h2></div>
+        <div class="field" style="margin-bottom:10px;">
+          <label><span>Key Label</span></label>
+          <input type="text" id="newKeyName" placeholder="e.g. openclaw-agent, desktop-script" />
+        </div>
+        <div class="metric-label" style="margin-top:8px;">Allowed Scopes</div>
+        <div class="checks" id="scopeChecks"></div>
+        <button class="primary" onclick="createApiKey()">Generate API Key</button>
+        <div id="newKeyReveal"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head"><h2>Storage Safety Guard</h2></div>
+        <div class="notes">
+          Downloads are blocked if they would leave less free space than this limit on the target drive.
+          Active downloads also stop automatically if free space drops to this floor.
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label><span>Minimum Free Space (GiB)</span></label>
+            <input type="number" id="minFreeGbInput" min="0" step="0.5" value="1.0" />
+          </div>
+          <div class="field" style="justify-content:flex-end;">
+            <button class="primary" onclick="saveSettings()">Save Limit</button>
+          </div>
+        </div>
+        <div class="metric-sub" id="modelsDirLabel" style="margin-top:10px; font-family:var(--mono);"></div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:16px;">
+      <div class="section-head">
+        <h2>Existing API Keys</h2>
+        <button class="sm" onclick="loadKeys()">Refresh</button>
+      </div>
+      <div id="keysTable">Loading…</div>
+    </section>
+  </div>
+</div>
+
+<div class="ste-popover" id="stePopover" role="tooltip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const LAN_HOST = window.location.hostname || '127.0.0.1';
+let AUTH = { authenticated: false, csrf_token: '', all_scopes: [] };
+let HARDWARE = { gpus: [], cpu: {}, ram: {}, disk: {}, host_ips: [] };
+let MODELS = [];
+let PROFILES = [];
+let PROFILE_DEFAULTS = {};
+let INSTANCES = [];
+let SELECTED_ID = null;
+let CURRENT_PARAMS = {};
+let EXCLUSIVE_MODE = true;
+let LOG_INSTANCE_ID = 'active';
+let INSPECTED_REPO = null;
+let PREVIEW_TIMER = null;
+let RICH_OPTIONS_REGISTRY = {};
+let FIELD_HELP_REGISTRY = {};
+
+function toast(msg, isErr = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = isErr ? 'var(--red)' : 'var(--accent)';
+  el.style.display = 'block';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.display = 'none'; }, 4500);
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function fmtNum(n) { return Number(n).toLocaleString('en-US'); }
+function fmtUptime(sec) {
+  if (sec == null) return '';
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h > 0 ? `${h}h ${m}m` : (m > 0 ? `${m}m ${s}s` : `${s}s`);
+}
+function fmtWordsPages(tokens) {
+  const words = Math.round(tokens * 0.75);
+  const pages = Math.max(1, Math.round(words / 400));
+  const wStr = words >= 1000 ? `${Math.round(words / 100) / 10}k` : `${words}`;
+  return { wordsStr: `about ${wStr} words`, pagesStr: `about ${pages} ${pages === 1 ? 'page' : 'pages'}` };
+}
+
+async function api(url, opts = {}) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+  if (AUTH.csrf_token && opts.method && opts.method !== 'GET') {
+    headers['X-Somoman-CSRF'] = AUTH.csrf_token;
+  }
+  const res = await fetch(url, { ...opts, headers });
+  const data = await res.json();
+  if (res.status === 401) {
+    showLogin();
+    throw new Error(data.error || 'Sign in required');
+  }
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || data.detail || `HTTP ${res.status}`);
+  }
+  return data;
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'profiles') loadProfiles();
+  if (name === 'downloads') refreshDownloads();
+  if (name === 'keys') { loadKeys(); loadSettings(); }
+}
+
+function showLogin() {
+  document.getElementById('appView').style.display = 'none';
+  document.getElementById('loginView').style.display = 'flex';
+  const providers = AUTH.providers || [];
+  const box = document.getElementById('loginProviders');
+  const styles = {
+    google: 'background:#fff; color:#111827;',
+    github: 'background:#24292f; color:#fff; border:1px solid #3d444d;',
+    microsoft: 'background:#2f2f2f; color:#fff; border:1px solid #4b5563;',
+    facebook: 'background:#1877f2; color:#fff;',
+  };
+  box.innerHTML = providers.map(p => {
+    const st = styles[p.id] || 'background:#fff; color:#111827;';
+    const dim = p.configured ? '' : 'opacity:0.5;';
+    return `<a class="google-btn" style="${st} ${dim}" href="${escapeHtml(p.login_path)}">Sign in with ${escapeHtml(p.display_name)}</a>`;
+  }).join('');
+
+  const unconfigured = providers.filter(p => !p.configured);
+  const hint = document.getElementById('oauthSetupHint');
+  if (!providers.length || unconfigured.length === providers.length) {
+    hint.style.display = 'block';
+    const uris = providers.map(p => `<div><strong>${escapeHtml(p.display_name)}:</strong> <code>${escapeHtml(p.redirect_uri)}</code></div>`).join('');
+    hint.innerHTML = `OAuth sign-in is not configured yet in <code>config.toml</code>.<br>
+      Add <code>[auth.providers.&lt;name&gt;]</code> with <code>client_id</code>, <code>client_secret</code>, and <code>allowed_email</code>.<br>
+      Authorized Redirect URI(s):${uris}`;
+  } else {
+    hint.style.display = 'none';
+  }
+}
+
+async function logout() {
+  await fetch('auth/logout', { method: 'POST' });
+  window.location.reload();
+}
+
+/* ---------- Hardware, Device, Context & Bind-Address Plain-English Option Builders ---------- */
+
+function getTargetGpuBudget(deviceSpec) {
+  const gpus = HARDWARE.gpus || [];
+  const raw = String(deviceSpec || 'gpu:0').toLowerCase();
+  if (raw === 'cpu' || !gpus.length) return { totalGb: 0, label: 'CPU + RAM' };
+  if (raw === 'all') {
+    const sum = gpus.reduce((a, g) => a + (g.vram_total_mib || 0) / 1024, 0);
+    return { totalGb: sum, label: `All ${gpus.length} graphics cards` };
+  }
+  const ids = raw.replace(/^gpu:/, '').split(',').map(x => parseInt(x, 10)).filter(n => !isNaN(n));
+  const picked = gpus.filter(g => ids.includes(g.index));
+  const sum = (picked.length ? picked : [gpus[0]]).reduce((a, g) => a + (g.vram_total_mib || 0) / 1024, 0);
+  return { totalGb: sum, label: picked.length > 1 ? `${picked.length} graphics cards` : (picked[0]?.name || 'Graphics card') };
+}
+
+function buildDeviceOptions(m) {
+  const gpus = HARDWARE.gpus || [];
+  const opts = [];
+  for (const g of gpus) {
+    const tot = ((g.vram_total_mib || 0) / 1024).toFixed(1);
+    const free = ((g.vram_free_mib || 0) / 1024).toFixed(1);
+    opts.push({
+      value: `gpu:${g.index}`,
+      label: `GPU ${g.index} — ${g.name}`,
+      sub: `${free} / ${tot} GiB free`,
+      badge: g.index === 0 ? 'Recommended' : `GPU ${g.index}`,
+      badgeCls: 'good',
+      popupTitle: `Run on GPU ${g.index} (${g.name})`,
+      paragraphs: [
+        `Places this model on graphics card ${g.index} (${g.name}).`,
+        `This card has ${tot} GiB of total memory (${free} GiB free right now).`,
+        'Use a single graphics card when the model fits on it for the fastest replies.',
+      ],
+      facts: [
+        { k: 'Card Memory', v: `${tot} GiB` },
+        { k: 'Free Now', v: `${free} GiB` },
+      ],
+    });
+  }
+  if (gpus.length > 1 && m.runner === 'llama.cpp') {
+    const totalAll = gpus.reduce((a, g) => a + (g.vram_total_mib || 0) / 1024, 0).toFixed(1);
+    opts.push({
+      value: 'all',
+      label: `All ${gpus.length} GPUs combined`,
+      sub: `${totalAll} GiB combined graphics card memory`,
+      badge: 'Multi-GPU',
+      badgeCls: 'info',
+      popupTitle: `Split Across All ${gpus.length} Graphics Cards`,
+      paragraphs: [
+        `Splits the model across all ${gpus.length} graphics cards (${totalAll} GiB total memory).`,
+        'Choose this when a large model does not fit on one card by itself.',
+      ],
+      facts: [
+        { k: 'Cards Used', v: `${gpus.length}` },
+        { k: 'Total Memory', v: `${totalAll} GiB` },
+      ],
+    });
+  }
+  const ramTotal = (HARDWARE.ram?.total_gb || 30).toFixed(0);
+  opts.push({
+    value: 'cpu',
+    label: 'CPU only (Processor + RAM)',
+    sub: `${HARDWARE.cpu?.physical_cores || '?'} cores · ${ramTotal} GiB RAM`,
+    badge: m.family === 'glm53' ? 'Recommended' : 'No GPU',
+    badgeCls: m.family === 'glm53' ? 'good' : 'warn',
+    popupTitle: 'Run on Main Processor and System Memory Only',
+    paragraphs: [
+      'Runs the entire model on your main processor and system memory, without using any graphics card.',
+      'Leaves all graphics cards free for other models or tasks.',
+      'Replies are slower than graphics card mode, except for very large models that must stream from disk.',
+    ],
+    facts: [
+      { k: 'Processor', v: `${HARDWARE.cpu?.physical_cores || '?'} cores` },
+      { k: 'System Memory', v: `${ramTotal} GiB` },
+    ],
+  });
+  return opts;
+}
+
+function kvTypeBytesFactor(t) {
+  return { f16: 1.0, q8_0: 0.53125, q5_1: 0.375, q5_0: 0.34375, q4_1: 0.3125, q4_0: 0.28125 }[t] || 0.53125;
+}
+
+function buildContextOptions(m, p) {
+  const ramTotalGb = HARDWARE.ram?.total_gb || 30;
+  const ramSafeGb = Math.max(8, ramTotalGb - 4);
+  const devInfo = getTargetGpuBudget(p.device || 'gpu:0');
+  const meta = m.arch_meta || {};
+  const options = [];
+
+  if (m.runner === 'llama.cpp') {
+    const kvKibF16 = meta.kv_kib_f16 || 48.0;
+    const ssmMib = meta.ssm_mib_per_slot || 0;
+    const maxCtx = meta.max_ctx || 131072;
+    const parallel = Math.max(1, Number(p.parallel) || 1);
+    const kvFactor = 0.5 * (kvTypeBytesFactor(p.cache_type_k || 'q8_0') + kvTypeBytesFactor(p.cache_type_v || 'q8_0'));
+    const visionGb = (p.use_mmproj && m.mmproj_gb) ? m.mmproj_gb : 0;
+    const baseGb = (m.size_gb || 0) + visionGb + 0.75;
+    const ssmTotalGb = (ssmMib * parallel) / 1024;
+    const isCpu = (p.device || '') === 'cpu' || devInfo.totalGb <= 0;
+    const budgetGb = isCpu ? ramSafeGb : devInfo.totalGb;
+
+    const candidates = [4096, 8192, 16384, 32768, 49152, 65536, 98304, 131072, 196608, 262144].filter(c => c <= maxCtx);
+    const reasonable = candidates.filter(c => {
+      const kvGb = (c * kvKibF16 * kvFactor) / (1024 * 1024);
+      const total = baseGb + ssmTotalGb + kvGb;
+      return isCpu ? total <= ramSafeGb : (total <= budgetGb + 4.0 && total <= budgetGb + ramSafeGb - 4.0);
+    });
+    const curVal = Number(p.ctx_size) || 0;
+    if (curVal > 0 && !reasonable.includes(curVal)) { reasonable.push(curVal); reasonable.sort((a,b) => a-b); }
+
+    let bestRec = reasonable[0] || 8192;
+    const cap = m.size_gb >= 11 ? 32768 : (m.size_gb >= 7 ? 65536 : 131072);
+    for (const c of reasonable) {
+      const kvGb = (c * kvKibF16 * kvFactor) / (1024 * 1024);
+      if (c <= cap && (budgetGb - (baseGb + ssmTotalGb + kvGb)) >= 0.6) bestRec = c;
+    }
+
+    for (const c of reasonable) {
+      const kvGb = (c * kvKibF16 * kvFactor) / (1024 * 1024);
+      const textMemGb = kvGb + ssmTotalGb;
+      const totalGb = baseGb + textMemGb;
+      const margin = budgetGb - totalGb;
+      const wp = fmtWordsPages(c);
+      const perSlot = Math.floor(c / parallel);
+      const slotWP = fmtWordsPages(perSlot);
+
+      let badge = 'Fits', badgeCls = 'good', fitLine = '';
+      if (margin >= 0.7) {
+        badge = c === bestRec ? 'Recommended' : (isCpu ? 'Fits RAM' : 'Fits card');
+        fitLine = isCpu
+          ? `Fits comfortably in system memory with about ${margin.toFixed(1)} GB left free.`
+          : `All of this fits inside ${devInfo.label} with about ${margin.toFixed(1)} GB left free. Replies stay at full speed.`;
+      } else if (margin >= 0) {
+        badge = 'Tight fit'; badgeCls = 'warn';
+        fitLine = `Fits in memory, but leaves only about ${Math.max(0.1, margin).toFixed(1)} GB free. Adding more parallel slots may slow replies.`;
+      } else {
+        badge = 'Uses RAM'; badgeCls = 'slow';
+        fitLine = `Needs about ${Math.abs(margin).toFixed(1)} GB more memory than your graphics card holds. Part of the work moves to system memory, which slows replies.`;
+      }
+
+      options.push({
+        value: c,
+        label: `${fmtNum(c)}`,
+        sub: parallel > 1 ? `~${fmtNum(perSlot)} / slot · ${textMemGb.toFixed(2)} GB text mem` : `${wp.pagesStr} · ${textMemGb.toFixed(2)} GB text mem`,
+        badge, badgeCls,
+        popupTitle: `Context Size: ${fmtNum(c)} — ${badge}`,
+        paragraphs: [
+          `Gives the server ${fmtNum(c)} units of working text memory (${wp.wordsStr}, or ${wp.pagesStr}).`,
+          parallel > 1
+            ? `With ${parallel} parallel slots active at once, each request gets about ${fmtNum(perSlot)} units (${slotWP.wordsStr}, or ${slotWP.pagesStr}).`
+            : `A single conversation can use all ${fmtNum(c)} units (${wp.pagesStr}).`,
+          fitLine,
+        ],
+        facts: [
+          { k: 'Text Size', v: wp.pagesStr },
+          { k: 'Per Slot (x' + parallel + ')', v: fmtNum(perSlot) },
+          { k: 'Est. Total Mem', v: `${totalGb.toFixed(1)} GB` },
+          { k: isCpu ? 'RAM Free' : 'Card Margin', v: margin >= 0 ? `${margin.toFixed(1)} GB free` : `${Math.abs(margin).toFixed(1)} GB overflow` },
+        ],
+      });
+    }
+  } else {
+    const denseRam = m.family === 'glm53' ? 12.0 : (m.family === 'qwen38' ? 8.7 : 3.5);
+    const kvKib = m.family === 'glm53' ? 33.0 : 40.0;
+    options.push({
+      value: 0, label: 'Automatic (0)', sub: 'Colibri picks the safest size for free RAM',
+      badge: 'Recommended', badgeCls: 'good', popupTitle: 'Context Size: Automatic',
+      paragraphs: [
+        'Lets Colibri choose the conversation memory size when the model starts.',
+        `Your server has ${ramTotalGb.toFixed(0)} GB of system memory. Colibri leaves safe headroom automatically.`,
+      ],
+      facts: [{ k: 'System RAM', v: `${ramTotalGb.toFixed(0)} GB` }, { k: 'Safety', v: 'High (auto)' }],
+    });
+    for (const c of [4096, 8192, 16384, 32768, 65536, 131072]) {
+      const kvGb = (c * kvKib) / (1024 * 1024);
+      const ramLeft = Math.max(0, ramSafeGb - denseRam - kvGb);
+      if (ramLeft < 1.5) continue;
+      const wp = fmtWordsPages(c);
+      options.push({
+        value: c, label: fmtNum(c), sub: `${wp.pagesStr} · ~${kvGb.toFixed(2)} GB RAM`,
+        badge: kvGb > 2.5 ? 'Less cache' : 'Fits RAM', badgeCls: kvGb > 2.5 ? 'warn' : 'good',
+        popupTitle: `Context Size: ${fmtNum(c)}`,
+        paragraphs: [
+          `Sets a fixed limit of ${fmtNum(c)} units (${wp.wordsStr}, or ${wp.pagesStr}).`,
+          `Uses about ${kvGb.toFixed(2)} GB of system memory for text, leaving about ${ramLeft.toFixed(1)} GB to hold active model parts in RAM.`,
+        ],
+        facts: [{ k: 'Text Length', v: wp.pagesStr }, { k: 'Text RAM', v: `~${kvGb.toFixed(2)} GB` }],
+      });
+    }
+  }
+  return options;
+}
+
+function buildBindHostOptions(cur) {
+  const ips = (HARDWARE.host_ips && HARDWARE.host_ips.length) ? HARDWARE.host_ips : [LAN_HOST];
+  const opts = [{
+    value: '0.0.0.0', label: '0.0.0.0 — All addresses', sub: 'This server + home network',
+    badge: 'Recommended', badgeCls: 'good', popupTitle: '0.0.0.0 — All Network Addresses',
+    paragraphs: [
+      'Accept connections from this server and from other computers on your home network.',
+      'Choose this option when another machine calls the model API.',
+      'Your firewall still controls which addresses are allowed.',
+    ],
+    facts: [{ k: 'Local', v: 'Yes' }, { k: 'Network', v: 'Yes' }],
+  }];
+  for (const ip of ips) {
+    if (!ip || ip === '127.0.0.1' || ip === 'localhost') continue;
+    opts.push({
+      value: ip, label: `${ip} — Network address only`, sub: 'Reachable by this IP only',
+      badge: 'LAN only', badgeCls: 'info', popupTitle: `${ip} — Network Address Only`,
+      paragraphs: [
+        `Accept connections only on this server's network address (${ip}).`,
+        `Programs on this same server must also use ${ip} instead of 127.0.0.1.`,
+      ],
+      facts: [{ k: 'Local 127.0.0.1', v: 'No' }, { k: 'LAN IP', v: ip }],
+    });
+  }
+  opts.push({
+    value: '127.0.0.1', label: '127.0.0.1 — This computer only', sub: 'Private (no network access)',
+    badge: 'Local only', badgeCls: 'warn', popupTitle: '127.0.0.1 — This Computer Only',
+    paragraphs: [
+      'Accept connections only from programs running on this exact server.',
+      'No other computer on your network can reach the model API.',
+    ],
+    facts: [{ k: 'Local', v: 'Yes' }, { k: 'Network', v: 'Blocked' }],
+  });
+  return opts;
+}
+
+function buildKvOptions(side) {
+  const role = side === 'K' ? 'Stores the search index of earlier words.' : 'Stores the meaning of earlier words.';
+  return [
+    { value: 'q8_0', label: 'q8_0 — 8-bit (Balanced)', sub: 'Half the memory, almost no quality loss', badge: 'Recommended', badgeCls: 'good',
+      popupTitle: `Conversation Memory (${side}): q8_0`, paragraphs: [role, 'Stores conversation memory in 8-bit numbers. Cuts memory almost in half while keeping reply quality nearly unchanged.'] },
+    { value: 'f16', label: 'f16 — 16-bit (Full)', sub: 'Maximum accuracy, largest memory', badge: 'Full', badgeCls: 'info',
+      popupTitle: `Conversation Memory (${side}): f16`, paragraphs: [role, 'Full 16-bit precision with no compression. Uses nearly twice as much graphics card memory as q8_0.'] },
+    { value: 'q5_1', label: 'q5_1 — 5-bit (Compact)', sub: 'More memory saved, good accuracy', badge: 'Compact', badgeCls: 'info',
+      popupTitle: `Conversation Memory (${side}): q5_1`, paragraphs: [role, 'Uses about 38% of full memory with very small rounding.'] },
+    { value: 'q4_0', label: 'q4_0 — 4-bit (Smallest)', sub: 'Smallest memory footprint', badge: 'Tight', badgeCls: 'warn',
+      popupTitle: `Conversation Memory (${side}): q4_0`, paragraphs: [role, 'Uses about 28% of full memory. Pick only when you need very long chats in tight memory.'] },
+  ];
+}
+
+function buildSimpleDropdownOptions(kind, m) {
+  if (kind === 'flash_attn') return [
+    { value: 'on', label: 'on — Fast mode', sub: 'Faster and saves memory', badge: 'Recommended', badgeCls: 'good', popupTitle: 'Flash Attention: On',
+      paragraphs: ['Uses a faster, memory-saving method to read earlier conversation text. Required for q8_0/q4_0 memory compression.'] },
+    { value: 'auto', label: 'auto — Automatic', sub: 'Server decides', badge: 'Safe', badgeCls: 'info', popupTitle: 'Flash Attention: Auto',
+      paragraphs: ['Turns on fast mode automatically when supported by the model.'] },
+    { value: 'off', label: 'off — Standard', sub: 'Uses more memory', badge: 'Slower', badgeCls: 'warn', popupTitle: 'Flash Attention: Off',
+      paragraphs: ['Uses the older method. Only pick Off if a model behaves strangely with On.'] },
+  ];
+  if (kind === 'fit') return [
+    { value: 'on', label: 'on — Auto-fit memory', sub: 'Avoids out-of-memory crashes', badge: 'Recommended', badgeCls: 'good', popupTitle: 'Auto-Fit: On',
+      paragraphs: ['Automatically adjusts how much of the model sits on the graphics card so startup does not crash if memory is tight.'] },
+    { value: 'off', label: 'off — Strict manual', sub: 'Fails if card memory overflows', badge: 'Manual', badgeCls: 'warn', popupTitle: 'Auto-Fit: Off',
+      paragraphs: ['Uses your exact settings with no automatic fallback. Best only for strict benchmarking.'] },
+  ];
+  if (kind === 'reasoning') return [
+    { value: 'auto', label: 'auto — Model default', sub: 'Normal model behavior', badge: 'Default', badgeCls: 'info', popupTitle: 'Thinking Mode: Auto',
+      paragraphs: ['Lets each model decide whether to think step by step before answering.'] },
+    { value: 'on', label: 'on — Think step by step', sub: 'Better on hard logic/code', badge: 'Thorough', badgeCls: 'good', popupTitle: 'Thinking Mode: On',
+      paragraphs: ['Makes the model write internal reasoning steps before its final answer. Slower, but stronger on hard tasks.'] },
+    { value: 'off', label: 'off — Direct answers', sub: 'Fastest replies', badge: 'Fastest', badgeCls: 'good', popupTitle: 'Thinking Mode: Off',
+      paragraphs: ['Skips internal thinking so the model outputs its final answer right away.'] },
+  ];
+  if (kind === 'colibri_backend') {
+    const g53 = m && m.family === 'glm53';
+    return [
+      { value: 'vulkan', label: 'Vulkan — Graphics card + CPU', sub: g53 ? 'Experimental on GLM-5.3' : 'Fast GPU acceleration',
+        badge: g53 ? 'Caution' : 'Recommended', badgeCls: g53 ? 'warn' : 'good', popupTitle: 'Backend: Graphics Card (Vulkan)',
+        paragraphs: g53
+          ? ['Runs hot model parts on the graphics card. GLM-5.3 graphics card mode is still experimental; CPU mode is safer.']
+          : ['Keeps the hottest model parts on your graphics card for much faster replies.'] },
+      { value: 'cpu', label: 'CPU — Processor + RAM only', sub: g53 ? 'Safest choice for GLM-5.3' : 'Leaves GPU free',
+        badge: g53 ? 'Recommended' : 'Slower', badgeCls: g53 ? 'good' : 'info', popupTitle: 'Backend: CPU Only',
+        paragraphs: ['Runs entirely on your main processor and system RAM, leaving all graphics cards free.'] },
+    ];
+  }
+  return [];
+}
+
+function buildFieldHelp(m, p) {
+  const parallel = Math.max(1, Number(p.parallel) || 1);
+  const ctx = Number(p.ctx_size) || 32768;
+  return {
+    parallel: { popupTitle: 'Parallel Slots (--parallel)', badge: `${parallel} active`, badgeCls: 'info',
+      paragraphs: [
+        'Sets how many requests the server can answer at the exact same time.',
+        `With ${fmtNum(ctx)} total context and ${parallel} slots, each concurrent request gets about ${fmtNum(Math.floor(ctx / parallel))} units of text memory.`,
+      ] },
+    port: { popupTitle: 'Network Port (--port)', badge: m.runner === 'llama.cpp' ? 'Default 8080' : 'Default 8000', badgeCls: 'info',
+      paragraphs: ['The numbered network door where clients send prompts. When running two models at once, give each one a different port.'] },
+    kv_unified_per_slot: { popupTitle: 'Per-Slot Limit', badge: Number(p.kv_unified_per_slot) > 0 ? fmtNum(p.kv_unified_per_slot) : 'No cap', badgeCls: 'info',
+      paragraphs: ['Limits how much shared conversation memory one single request can take. Set 0 for no fixed cap per request.'] },
+    alias: { popupTitle: 'API Model Alias (--alias)', badge: 'API name', badgeCls: 'info',
+      paragraphs: ['The short model name clients put in API requests. Does not rename any files on disk.'] },
+    temp: { popupTitle: 'Temperature (--temp)', badge: String(p.temp ?? 0.7), badgeCls: 'info',
+      paragraphs: ['Controls variety. 0.0 is repeatable and exact. 0.7 is balanced. 1.0 is more creative.'] },
+    top_p: { popupTitle: 'Word Choice Pool (--top-p)', badge: String(p.top_p ?? 0.9), badgeCls: 'info',
+      paragraphs: ['Limits each next word to the top likely choices whose combined chance reaches this number. 0.9 is balanced; 1.0 turns it off.'] },
+    min_p: { popupTitle: 'Minimum Word Chance (--min-p)', badge: String(p.min_p ?? 0.01), badgeCls: 'info',
+      paragraphs: ['Drops weak word choices far below the best next word. 0.01 is a good default; 0.0 turns it off.'] },
+    repeat_penalty: { popupTitle: 'Repeat Penalty', badge: String(p.repeat_penalty ?? 1.0), badgeCls: 'good',
+      paragraphs: ['Discourages repeated words. Keep at 1.0 (off) for modern models unless you see repeating loops.'] },
+    extra_args: { popupTitle: 'Extra Command Options', badge: 'Optional', badgeCls: 'info',
+      paragraphs: ['Any extra command-line flags appended to the start command. Leave empty for normal use.'] },
+    jinja: { popupTitle: 'Chat Formatting (--jinja)', badge: 'Keep On', badgeCls: 'good',
+      paragraphs: ['Uses the model’s built-in chat template so system prompts, messages, and tools format cleanly.'] },
+    kv_unified: { popupTitle: 'Shared Text Memory (--kv-unified)', badge: 'Keep On', badgeCls: 'good',
+      paragraphs: ['Shares one memory pool across all parallel slots so short chats leave extra room for long ones.'] },
+    use_mmproj: { popupTitle: 'Load Image Reader (--mmproj)', badge: `+${m.mmproj_gb || 0} GB`, badgeCls: 'info',
+      paragraphs: [`Loads the vision file (+${m.mmproj_gb || 0} GB graphics memory) so you can send pictures. Uncheck for text-only use.`] },
+    exclusive: { popupTitle: 'Stop Other Models First', badge: EXCLUSIVE_MODE ? 'Exclusive' : 'Multi-model', badgeCls: 'info',
+      paragraphs: [
+        'When checked, loading this model stops all other running models first so your GPU memory is completely free.',
+        'Uncheck this to run multiple models at the same time on different GPUs (or one on GPU and one on CPU) using different ports.',
+      ] },
+    auto_tier: { popupTitle: 'Automatic Memory Split (--auto-tier)', badge: 'Keep On', badgeCls: 'good',
+      paragraphs: ['Lets Colibri choose the fastest split between graphics memory, RAM, and disk automatically.'] },
+    no_think: { popupTitle: 'Skip Thinking Steps (--no-think)', badge: 'Faster', badgeCls: 'good',
+      paragraphs: ['Answers directly without writing hidden thinking steps first. Saves time on large models.'] },
+  };
+}
+
+/* ---------- Popover & Custom Dropdown Engine ---------- */
+
+function showPopover(opt, el) {
+  const pop = document.getElementById('stePopover');
+  if (!opt || !el) return;
+  const factsHtml = (opt.facts && opt.facts.length)
+    ? `<div class="ste-pop-facts">${opt.facts.map(f => `<div><span class="ste-fact-k">${escapeHtml(f.k)}</span><span class="ste-fact-v">${escapeHtml(f.v)}</span></div>`).join('')}</div>` : '';
+  pop.innerHTML = `
+    <div class="ste-pop-head">
+      <div class="ste-pop-title">${escapeHtml(opt.popupTitle || opt.label)}</div>
+      ${opt.badge ? `<span class="opt-badge ${opt.badgeCls || 'info'}">${escapeHtml(opt.badge)}</span>` : ''}
+    </div>
+    <div class="ste-pop-body">${(opt.paragraphs || []).map(p => `<p>${escapeHtml(p)}</p>`).join('')}</div>
+    ${factsHtml}`;
+  pop.classList.add('visible');
+  const r = el.getBoundingClientRect(), pw = pop.offsetWidth || 350, ph = pop.offsetHeight || 180, pad = 12;
+  let left = r.right + 10;
+  if (left + pw + pad > window.innerWidth) left = r.left - pw - 10;
+  if (left < pad) left = Math.max(pad, Math.min(window.innerWidth - pw - pad, r.left));
+  let top = r.top - 10;
+  if (top + ph + pad > window.innerHeight) top = window.innerHeight - ph - pad;
+  if (top < pad) top = pad;
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+function hidePopover() { document.getElementById('stePopover').classList.remove('visible'); }
+function showFieldHelp(key, el) { if (!document.querySelector('.rich-select.open') && FIELD_HELP_REGISTRY[key]) showPopover(FIELD_HELP_REGISTRY[key], el); }
+function hideFieldHelp() { if (!document.querySelector('.rich-select.open')) hidePopover(); }
+function closeAllDropdowns() { document.querySelectorAll('.rich-select.open').forEach(e => e.classList.remove('open')); hidePopover(); }
+document.addEventListener('click', e => { if (!e.target.closest('.rich-select')) closeAllDropdowns(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAllDropdowns(); });
+
+function renderRichDropdown(id, paramKey, options, curVal) {
+  RICH_OPTIONS_REGISTRY[id] = { paramKey, options };
+  const sel = options.find(o => String(o.value) === String(curVal)) || options[0];
+  return `
+    <div class="rich-select" id="rs_${id}">
+      <button type="button" class="rich-trigger"
+        onclick="toggleRichDropdown('${id}')"
+        onmouseenter="showSelectedPopover('${id}', this)" onmouseleave="hidePopoverIfClosed('${id}')">
+        <span class="rich-trigger-main">
+          <span class="rich-trigger-label">${escapeHtml(sel ? sel.label : String(curVal))}</span>
+          ${sel && sel.badge ? `<span class="opt-badge ${sel.badgeCls || 'info'}">${escapeHtml(sel.badge)}</span>` : ''}
+        </span>
+        <span class="rich-caret">▾</span>
+      </button>
+      <div class="rich-menu" onmouseleave="hidePopover()">
+        ${options.map((o, idx) => `
+          <div class="rich-opt ${sel && String(o.value) === String(sel.value) ? 'selected' : ''}"
+            onclick="pickRichOption('${id}', ${idx})" onmouseenter="showOptionPopover('${id}', ${idx}, this)">
+            <div class="rich-opt-left">
+              <span class="rich-opt-title">${escapeHtml(o.label)}</span>
+              ${o.sub ? `<span class="rich-opt-sub">${escapeHtml(o.sub)}</span>` : ''}
+            </div>
+            ${o.badge ? `<span class="opt-badge ${o.badgeCls || 'info'}">${escapeHtml(o.badge)}</span>` : ''}
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+function toggleRichDropdown(id) {
+  const wrap = document.getElementById(`rs_${id}`);
+  if (!wrap) return;
+  const open = wrap.classList.contains('open');
+  closeAllDropdowns();
+  if (!open) {
+    wrap.classList.add('open');
+    const reg = RICH_OPTIONS_REGISTRY[id];
+    const selEl = wrap.querySelector('.rich-opt.selected') || wrap.querySelector('.rich-opt');
+    if (reg && selEl) {
+      const idx = Array.from(wrap.querySelectorAll('.rich-opt')).indexOf(selEl);
+      if (idx >= 0) showPopover(reg.options[idx], selEl);
+    }
+  }
+}
+function showOptionPopover(id, idx, el) { const reg = RICH_OPTIONS_REGISTRY[id]; if (reg && reg.options[idx]) showPopover(reg.options[idx], el); }
+function showSelectedPopover(id, el) {
+  if (document.querySelector('.rich-select.open')) return;
+  const reg = RICH_OPTIONS_REGISTRY[id];
+  if (!reg) return;
+  const opt = reg.options.find(o => String(o.value) === String(CURRENT_PARAMS[reg.paramKey])) || reg.options[0];
+  if (opt) showPopover(opt, el);
+}
+function hidePopoverIfClosed(id) { const w = document.getElementById(`rs_${id}`); if (!w || !w.classList.contains('open')) hidePopover(); }
+function pickRichOption(id, idx) {
+  const reg = RICH_OPTIONS_REGISTRY[id];
+  if (!reg || !reg.options[idx]) return;
+  CURRENT_PARAMS[reg.paramKey] = reg.options[idx].value;
+  closeAllDropdowns();
+  const m = MODELS.find(x => x.id === SELECTED_ID);
+  if (m) renderEditor(m);
+  schedulePreview();
+}
+function helpBadge(k) { return `<span class="hint-btn" onmouseenter="showFieldHelp('${k}', this)" onmouseleave="hideFieldHelp()">?</span>`; }
+function ddHelpBadge(id) { return `<span class="hint-btn" onmouseenter="showSelectedPopover('${id}', this)" onmouseleave="hidePopoverIfClosed('${id}')">?</span>`; }
+
+/* ---------- Models, Editor, Instances ---------- */
+
+async function loadModels(showToast = false) {
+  try {
+    const [mData, pData] = await Promise.all([api('api/models'), api('api/profiles')]);
+    MODELS = mData.models || [];
+    PROFILES = pData.profiles || [];
+    PROFILE_DEFAULTS = pData.defaults || {};
+    renderModelList();
+    renderProfilesTable();
+    if (!SELECTED_ID && MODELS.length) selectModel(MODELS[0].id);
+    if (showToast) toast(`Found ${MODELS.length} models in ${mData.models_dir}`);
+  } catch (e) { toast(e.message, true); }
+}
+
+function renderModelList() {
+  const el = document.getElementById('modelList');
+  if (!MODELS.length) { el.innerHTML = '<div style="color:var(--muted);font-size:13px;">No models installed yet. Use the Download / Install tab.</div>'; return; }
+  el.innerHTML = MODELS.map(m => {
+    const sel = m.id === SELECTED_ID ? 'selected' : '';
+    const rTag = m.runner === 'llama.cpp' ? '<span class="tag cuda">llama.cpp</span>' : `<span class="tag colibri">Colibri ${m.family}</span>`;
+    const vTag = m.has_vision ? '<span class="tag vision">vision</span>' : '';
+    const dTag = PROFILE_DEFAULTS[m.id] ? `<span class="tag def">default: ${escapeHtml(PROFILE_DEFAULTS[m.id])}</span>` : '';
+    return `<div class="model-item ${sel}" onclick="selectModel(${JSON.stringify(m.id).replace(/"/g,'&quot;')})">
+      <div class="model-name">${escapeHtml(m.name)}</div>
+      <div class="model-tags">${rTag}<span class="tag">${m.size_gb} GB</span>${vTag}${dTag}</div>
+    </div>`;
+  }).join('');
+}
+
+function selectModel(id, overrideParams = null) {
+  const m = MODELS.find(x => x.id === id);
+  if (!m) return;
+  SELECTED_ID = id;
+  const defId = PROFILE_DEFAULTS[id];
+  const defProf = defId ? PROFILES.find(p => p.id === defId) : null;
+  CURRENT_PARAMS = Object.assign({}, m.defaults, defProf ? defProf.params : {}, overrideParams || {});
+  renderModelList();
+  renderEditor(m);
+  schedulePreview();
+}
+
+function resetDefaults() {
+  const m = MODELS.find(x => x.id === SELECTED_ID);
+  if (!m) return;
+  CURRENT_PARAMS = Object.assign({}, m.defaults);
+  renderEditor(m);
+  schedulePreview();
+  toast('Reset to built-in model defaults');
+}
+
+function setParam(k, v, refreshCtx = false) {
+  CURRENT_PARAMS[k] = v;
+  const m = MODELS.find(x => x.id === SELECTED_ID);
+  if (m) {
+    FIELD_HELP_REGISTRY = buildFieldHelp(m, CURRENT_PARAMS);
+    if (refreshCtx) {
+      const slot = document.getElementById('ctxSlot');
+      if (slot) slot.innerHTML = renderRichDropdown('context', m.runner === 'llama.cpp' ? 'ctx_size' : 'ctx', buildContextOptions(m, CURRENT_PARAMS), CURRENT_PARAMS[m.runner === 'llama.cpp' ? 'ctx_size' : 'ctx']);
+    }
+  }
+  schedulePreview();
+}
+
+function renderEditor(m) {
+  document.getElementById('editorTitle').textContent = m.name;
+  document.getElementById('resetDefaultsBtn').style.display = 'inline-block';
+  const p = CURRENT_PARAMS;
+  FIELD_HELP_REGISTRY = buildFieldHelp(m, p);
+  const devOpts = buildDeviceOptions(m);
+  const ctxOpts = buildContextOptions(m, p);
+  const hostOpts = buildBindHostOptions(p.host ?? '0.0.0.0');
+
+  let html = `<div class="notes">${escapeHtml(m.notes)}<br><span class="mono" style="font-size:11.5px;">${escapeHtml(m.path)}</span></div>`;
+
+  if (m.runner === 'llama.cpp') {
+    html += `<div class="form-grid">
+      <div class="field span2"><label><span>Device / Placement</span>${ddHelpBadge('device')}</label>${renderRichDropdown('device', 'device', devOpts, p.device ?? 'gpu:0')}</div>
+      <div class="field"><label><span>Parallel Slots (--parallel)</span>${helpBadge('parallel')}</label>
+        <input type="number" min="1" max="64" value="${p.parallel ?? 4}" oninput="setParam('parallel', Math.max(1, +this.value || 1), true)" onmouseenter="showFieldHelp('parallel', this)" onmouseleave="hideFieldHelp()" onfocus="showFieldHelp('parallel', this)" onblur="hideFieldHelp()" /></div>
+      <div class="field span2"><label><span>Context Size (--ctx-size)</span>${ddHelpBadge('context')}</label><div id="ctxSlot">${renderRichDropdown('context', 'ctx_size', ctxOpts, p.ctx_size ?? 32768)}</div></div>
+      <div class="field"><label><span>Port (--port)</span>${helpBadge('port')}</label>
+        <input type="number" min="1024" max="65535" value="${p.port ?? 8080}" oninput="setParam('port', +this.value)" onmouseenter="showFieldHelp('port', this)" onmouseleave="hideFieldHelp()" onfocus="showFieldHelp('port', this)" onblur="hideFieldHelp()" /></div>
+      <div class="field span2"><label><span>Bind Address (--host)</span>${ddHelpBadge('bind_host')}</label>${renderRichDropdown('bind_host', 'host', hostOpts, p.host ?? '0.0.0.0')}</div>
+      <div class="field"><label><span>API Model Alias</span>${helpBadge('alias')}</label>
+        <input type="text" value="${escapeHtml(p.alias ?? '')}" oninput="setParam('alias', this.value)" onmouseenter="showFieldHelp('alias', this)" onmouseleave="hideFieldHelp()" onfocus="showFieldHelp('alias', this)" onblur="hideFieldHelp()" /></div>
+      <div class="field"><label><span>Per-Slot Limit (0 = auto)</span>${helpBadge('kv_unified_per_slot')}</label>
+        <input type="number" min="0" step="1024" value="${p.kv_unified_per_slot ?? 0}" oninput="setParam('kv_unified_per_slot', +this.value)" onmouseenter="showFieldHelp('kv_unified_per_slot', this)" onmouseleave="hideFieldHelp()" onfocus="showFieldHelp('kv_unified_per_slot', this)" onblur="hideFieldHelp()" /></div>
+      <div class="field"><label><span>KV Cache K</span>${ddHelpBadge('cache_k')}</label>${renderRichDropdown('cache_k', 'cache_type_k', buildKvOptions('K'), p.cache_type_k ?? 'q8_0')}</div>
+      <div class="field"><label><span>KV Cache V</span>${ddHelpBadge('cache_v')}</label>${renderRichDropdown('cache_v', 'cache_type_v', buildKvOptions('V'), p.cache_type_v ?? 'q8_0')}</div>
+      <div class="field"><label><span>Flash Attention</span>${ddHelpBadge('flash_attn')}</label>${renderRichDropdown('flash_attn', 'flash_attn', buildSimpleDropdownOptions('flash_attn'), p.flash_attn ?? 'on')}</div>
+      <div class="field"><label><span>Auto-Fit Memory</span>${ddHelpBadge('fit')}</label>${renderRichDropdown('fit', 'fit', buildSimpleDropdownOptions('fit'), p.fit ?? 'on')}</div>
+      <div class="field"><label><span>Thinking Mode</span>${ddHelpBadge('reasoning')}</label>${renderRichDropdown('reasoning', 'reasoning', buildSimpleDropdownOptions('reasoning'), p.reasoning ?? 'auto')}</div>
+      <div class="field"><label><span>Temperature</span>${helpBadge('temp')}</label>
+        <input type="number" step="0.05" value="${p.temp ?? 0.7}" oninput="setParam('temp', this.value)" onmouseenter="showFieldHelp('temp', this)" onmouseleave="hideFieldHelp()" onfocus="showFieldHelp('temp', this)" onblur="hideFieldHelp()" /></div>
+      <div class="field"><label><span>Top-P</span>${helpBadge('top_p')}</label>
+        <input type="number" step="0.05" value="${p.top_p ?? 0.9}" oninput="setParam('top_p', this.value)" onmouseenter="showFieldHelp('top_p', this)" onmouseleave="hideFieldHelp()" onfocus="showFieldHelp('top_p', this)" onblur="hideFieldHelp()" /></div>
+      <div class="field"><label><span>Min-P</span>${helpBadge('min_p')}</label>
+        <input type="number" step="0.01" value="${p.min_p ?? 0.01}" oninput="setParam('min_p', this.value)" onmouseenter="showFieldHelp('min_p', this)" onmouseleave="hideFieldHelp()" onfocus="showFieldHelp('min_p', this)" onblur="hideFieldHelp()" /></div>
+      <div class="field"><label><span>Repeat Penalty</span>${helpBadge('repeat_penalty')}</label>
+        <input type="number" step="0.05" value="${p.repeat_penalty ?? 1.0}" oninput="setParam('repeat_penalty', this.value)" onmouseenter="showFieldHelp('repeat_penalty', this)" onmouseleave="hideFieldHelp()" onfocus="showFieldHelp('repeat_penalty', this)" onblur="hideFieldHelp()" /></div>
+      <div class="field wide"><label><span>Extra CLI Args (optional)</span>${helpBadge('extra_args')}</label>
+        <input type="text" value="${escapeHtml(p.extra_args ?? '')}" placeholder="--ubatch-size 512" oninput="setParam('extra_args', this.value)" onmouseenter="showFieldHelp('extra_args', this)" onmouseleave="hideFieldHelp()" onfocus="showFieldHelp('extra_args', this)" onblur="hideFieldHelp()" /></div>
+    </div>
+    <div class="checks">
+      <label class="check" onmouseenter="showFieldHelp('jinja', this)" onmouseleave="hideFieldHelp()"><input type="checkbox" ${p.jinja!==false?'checked':''} onchange="setParam('jinja', this.checked)" /><span>--jinja</span>${helpBadge('jinja')}</label>
+      <label class="check" onmouseenter="showFieldHelp('kv_unified', this)" onmouseleave="hideFieldHelp()"><input type="checkbox" ${p.kv_unified?'checked':''} onchange="setParam('kv_unified', this.checked)" /><span>--kv-unified</span>${helpBadge('kv_unified')}</label>
+      ${m.has_vision ? `<label class="check" onmouseenter="showFieldHelp('use_mmproj', this)" onmouseleave="hideFieldHelp()"><input type="checkbox" ${p.use_mmproj?'checked':''} onchange="setParam('use_mmproj', this.checked, true)" /><span>Load Vision (+${m.mmproj_gb} GB)</span>${helpBadge('use_mmproj')}</label>` : ''}
+      <label class="check" onmouseenter="showFieldHelp('exclusive', this)" onmouseleave="hideFieldHelp()"><input type="checkbox" ${EXCLUSIVE_MODE?'checked':''} onchange="EXCLUSIVE_MODE=this.checked; FIELD_HELP_REGISTRY=buildFieldHelp(MODELS.find(x=>x.id===SELECTED_ID), CURRENT_PARAMS);" /><span>Stop other models first</span>${helpBadge('exclusive')}</label>
+    </div>`;
+  } else {
+    html += `<div class="form-grid">
+      <div class="field span2"><label><span>Device / Placement</span>${ddHelpBadge('device')}</label>${renderRichDropdown('device', 'device', devOpts, p.device ?? 'gpu:0')}</div>
+      <div class="field"><label><span>Backend</span>${ddHelpBadge('colibri_backend')}</label>${renderRichDropdown('colibri_backend', 'backend', buildSimpleDropdownOptions('colibri_backend', m), p.backend ?? 'vulkan')}</div>
+      <div class="field span2"><label><span>Context Size (--ctx)</span>${ddHelpBadge('context')}</label><div id="ctxSlot">${renderRichDropdown('context', 'ctx', ctxOpts, p.ctx ?? 0)}</div></div>
+      <div class="field"><label><span>Port (--port)</span>${helpBadge('port')}</label>
+        <input type="number" min="1024" max="65535" value="${p.port ?? 8000}" oninput="setParam('port', +this.value)" onmouseenter="showFieldHelp('port', this)" onmouseleave="hideFieldHelp()" onfocus="showFieldHelp('port', this)" onblur="hideFieldHelp()" /></div>
+      <div class="field span2"><label><span>Bind Address (--host)</span>${ddHelpBadge('bind_host')}</label>${renderRichDropdown('bind_host', 'host', hostOpts, p.host ?? '0.0.0.0')}</div>
+      <div class="field wide"><label><span>Extra CLI Args (optional)</span>${helpBadge('extra_args')}</label>
+        <input type="text" value="${escapeHtml(p.extra_args ?? '')}" oninput="setParam('extra_args', this.value)" onmouseenter="showFieldHelp('extra_args', this)" onmouseleave="hideFieldHelp()" onfocus="showFieldHelp('extra_args', this)" onblur="hideFieldHelp()" /></div>
+    </div>
+    <div class="checks">
+      <label class="check" onmouseenter="showFieldHelp('auto_tier', this)" onmouseleave="hideFieldHelp()"><input type="checkbox" ${p.auto_tier?'checked':''} onchange="setParam('auto_tier', this.checked)" /><span>--auto-tier</span>${helpBadge('auto_tier')}</label>
+      <label class="check" onmouseenter="showFieldHelp('no_think', this)" onmouseleave="hideFieldHelp()"><input type="checkbox" ${p.no_think?'checked':''} onchange="setParam('no_think', this.checked)" /><span>--no-think</span>${helpBadge('no_think')}</label>
+      <label class="check" onmouseenter="showFieldHelp('exclusive', this)" onmouseleave="hideFieldHelp()"><input type="checkbox" ${EXCLUSIVE_MODE?'checked':''} onchange="EXCLUSIVE_MODE=this.checked;" /><span>Stop other models first</span>${helpBadge('exclusive')}</label>
+    </div>`;
+  }
+
+  html += `
+    <div class="metric-label" style="margin-top:8px;">Command Preview</div>
+    <div class="preview" id="cmdPreview">…</div>
+    <div class="actions">
+      <button class="primary" id="startBtn" onclick="startSelected()" ${!m.engine_available?'disabled':''}>Load / Start Model</button>
+    </div>
+    <div class="save-prof-bar">
+      <input type="text" id="saveProfName" placeholder="Profile name (e.g. fast-16-slots)" />
+      <label class="check" style="margin:0;"><input type="checkbox" id="saveProfDefault" checked /> Set as default</label>
+      <button class="sm" onclick="saveProfile()">Save Profile</button>
+    </div>`;
+
+  document.getElementById('editorBody').innerHTML = html;
+}
+
+function schedulePreview() {
+  clearTimeout(PREVIEW_TIMER);
+  PREVIEW_TIMER = setTimeout(async () => {
+    if (!SELECTED_ID) return;
+    const box = document.getElementById('cmdPreview');
+    if (!box) return;
+    try {
+      const r = await api('api/instances/preview', { method: 'POST', body: JSON.stringify({ model_id: SELECTED_ID, params: CURRENT_PARAMS }) });
+      box.textContent = r.cmd;
+    } catch (e) { box.textContent = `Error: ${e.message}`; }
+  }, 120);
+}
+
+async function startSelected() {
+  if (!SELECTED_ID) return;
+  const btn = document.getElementById('startBtn');
+  if (btn) btn.disabled = true;
+  toast(EXCLUSIVE_MODE ? 'Switching model…' : 'Starting additional model instance…');
+  try {
+    const r = await api('api/instances/start', {
+      method: 'POST',
+      body: JSON.stringify({ model_id: SELECTED_ID, params: CURRENT_PARAMS, exclusive: EXCLUSIVE_MODE }),
+    });
+    LOG_INSTANCE_ID = r.instance.id;
+    toast(`Started ${r.instance.model_name} on ${r.instance.device} (port ${r.instance.port})`);
+    await refreshInstances();
+    await refreshLogs();
+  } catch (e) { toast(e.message, true); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+async function stopInstance(iid) {
+  try {
+    await api(`api/instances/${encodeURIComponent(iid)}/stop`, { method: 'POST', body: '{}' });
+    toast(`Stopped ${iid}`);
+    await refreshInstances();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function stopAllInstances() {
+  try {
+    await api('api/instances/stop-all', { method: 'POST', body: '{}' });
+    toast('Stopped all running models');
+    await refreshInstances();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function refreshInstances() {
+  try {
+    const data = await api('api/instances');
+    INSTANCES = data.instances || [];
+    HARDWARE = data.hardware || HARDWARE;
+    renderHardware();
+    renderInstances();
+    document.getElementById('refreshPill').textContent = `Updated ${new Date().toLocaleTimeString()}`;
+  } catch (e) {
+    document.getElementById('refreshPill').textContent = `Poll: ${e.message}`;
+  }
+}
+
+function renderHardware() {
+  const el = document.getElementById('hardwareCards');
+  const cards = [];
+  for (const g of (HARDWARE.gpus || [])) {
+    const u = ((g.vram_used_mib || 0) / 1024).toFixed(2);
+    const t = ((g.vram_total_mib || 0) / 1024).toFixed(2);
+    const pct = g.vram_total_mib ? Math.min(100, (g.vram_used_mib / g.vram_total_mib) * 100) : 0;
+    cards.push(`<div class="card">
+      <div class="metric-label">GPU ${g.index} Memory</div>
+      <div class="metric-val">${u} / ${t} GiB</div>
+      <div class="metric-sub">${escapeHtml(g.name)} · ${g.temp_c ?? '?'}°C · ${g.power_w ?? '?'}W · ${g.util_pct ?? 0}% busy</div>
+      <div class="bar"><div style="width:${pct.toFixed(1)}%"></div></div>
+    </div>`);
+  }
+  const r = HARDWARE.ram || {};
+  if (r.total_gb) {
+    const pct = Math.min(100, (r.used_gb / r.total_gb) * 100);
+    cards.push(`<div class="card">
+      <div class="metric-label">System Memory (RAM)</div>
+      <div class="metric-val">${r.used_gb} / ${r.total_gb} GiB</div>
+      <div class="metric-sub">${r.avail_gb} GiB available · ${HARDWARE.cpu?.physical_cores || '?'} CPU cores</div>
+      <div class="bar"><div style="width:${pct.toFixed(1)}%"></div></div>
+    </div>`);
+  }
+  const d = HARDWARE.disk || {};
+  if (d.total_gb) {
+    const pct = Math.min(100, ((d.total_gb - d.free_gb) / d.total_gb) * 100);
+    cards.push(`<div class="card">
+      <div class="metric-label">Model Drive Free Space</div>
+      <div class="metric-val">${d.free_gb} GiB free</div>
+      <div class="metric-sub">${escapeHtml(d.path)} (min reserve: ${d.min_free_gb ?? 1} GiB)</div>
+      <div class="bar"><div style="width:${pct.toFixed(1)}%"></div></div>
+    </div>`);
+    const pill = document.getElementById('diskGuardPill');
+    if (pill) pill.textContent = `Free: ${d.free_gb} GiB · Reserve: ${d.min_free_gb ?? 1} GiB`;
+  }
+  el.innerHTML = cards.join('');
+}
+
+function renderInstances() {
+  const el = document.getElementById('instancesList');
+  if (!INSTANCES.length) {
+    el.innerHTML = `<div class="card inst-row">
+      <div class="inst-meta"><div class="inst-title"><span class="pill"><span class="dot"></span>STOPPED</span><span>No models currently loaded</span></div></div>
+    </div>`;
+    return;
+  }
+  el.innerHTML = INSTANCES.map(a => {
+    const cls = a.state === 'ready' ? 'green' : (a.state === 'loading' ? 'amber' : 'red');
+    const base = `http://${LAN_HOST}:${a.port}`;
+    const slots = a.slots_total != null ? ` · slots ${a.slots_busy ?? 0}/${a.slots_total}` : '';
+    const prof = a.profile ? ` · profile: ${a.profile}` : '';
+    return `<div class="card inst-row">
+      <div class="inst-meta">
+        <div class="inst-title">
+          <span class="pill ${cls}"><span class="dot"></span>${escapeHtml(String(a.state || '').toUpperCase())}</span>
+          <span>${escapeHtml(a.model_name)}</span>
+          <span class="tag">${escapeHtml(a.device)}</span>
+          <span class="tag">${escapeHtml(a.runner)} · PID ${a.pid}${slots}${escapeHtml(prof)} · up ${fmtUptime(a.uptime_s)}</span>
+        </div>
+        <div class="inst-links">
+          <span>API: <a href="${base}/v1/models" target="_blank">${base}/v1</a></span>
+          <span>Web UI: <a href="${base}/" target="_blank">${base}/</a></span>
+          <span style="color:var(--muted)">bound: ${escapeHtml(a.host)}:${a.port}</span>
+        </div>
+        <div class="inst-cmd">${escapeHtml(a.cmd || '')}</div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="sm" onclick="LOG_INSTANCE_ID='${escapeHtml(a.id)}'; refreshLogs();">Logs</button>
+        <button class="danger sm" onclick="stopInstance('${escapeHtml(a.id)}')">Stop</button>
+      </div>
+    </div>`;
+  }).join('') + (INSTANCES.length > 1 ? `<div style="text-align:right;"><button class="danger sm" onclick="stopAllInstances()">Stop All Models</button></div>` : '');
+}
+
+async function refreshLogs() {
+  try {
+    const r = await api(`api/instances/${encodeURIComponent(LOG_INSTANCE_ID || 'active')}/logs`);
+    const box = document.getElementById('logBox');
+    box.textContent = r.logs || '(empty)';
+    document.getElementById('logTargetLabel').textContent = LOG_INSTANCE_ID && LOG_INSTANCE_ID !== 'active' ? `(${LOG_INSTANCE_ID})` : '';
+    if (document.getElementById('autoScrollLog').checked) box.scrollTop = box.scrollHeight;
+  } catch (_) {}
+}
+
+/* ---------- Profiles ---------- */
+
+async function saveProfile() {
+  if (!SELECTED_ID) return;
+  const name = document.getElementById('saveProfName').value.trim();
+  const setDefault = document.getElementById('saveProfDefault').checked;
+  try {
+    const r = await api('api/profiles', {
+      method: 'POST',
+      body: JSON.stringify({ model_id: SELECTED_ID, name: name || null, params: CURRENT_PARAMS, set_default: setDefault }),
+    });
+    document.getElementById('saveProfName').value = '';
+    toast(`Saved profile '${r.profile.id}'${r.profile.is_default ? ' (default)' : ''}`);
+    await loadModels(false);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function loadProfiles() {
+  try {
+    const data = await api('api/profiles');
+    PROFILES = data.profiles || [];
+    PROFILE_DEFAULTS = data.defaults || {};
+    renderProfilesTable();
+  } catch (e) { toast(e.message, true); }
+}
+
+function renderProfilesTable() {
+  const el = document.getElementById('profilesTable');
+  if (!PROFILES.length) {
+    el.innerHTML = '<div style="color:var(--muted); font-size:13px;">No saved profiles yet. Configure a model in the Models &amp; Run tab and click Save Profile.</div>';
+    return;
+  }
+  el.innerHTML = `<table><thead><tr><th>Profile</th><th>Model</th><th>Device / Port</th><th>Summary</th><th>Actions</th></tr></thead><tbody>
+    ${PROFILES.map(p => {
+      const pr = p.params || {};
+      const sum = pr.parallel ? `parallel=${pr.parallel}, ctx=${pr.ctx_size}` : `backend=${pr.backend || 'vulkan'}, ctx=${pr.ctx ?? 0}`;
+      return `<tr>
+        <td><strong>${escapeHtml(p.name)}</strong> <span class="mono" style="color:var(--muted);font-size:11.5px;">(${escapeHtml(p.id)})</span> ${p.is_default ? '<span class="tag def">DEFAULT</span>' : ''}</td>
+        <td class="mono" style="font-size:12px;">${escapeHtml(p.model_id)}</td>
+        <td class="mono" style="font-size:12px;">${escapeHtml(pr.device || 'gpu:0')} :${pr.port || ''}</td>
+        <td class="mono" style="font-size:12px;">${escapeHtml(sum)}</td>
+        <td style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="primary sm" onclick="launchProfile('${escapeHtml(p.id)}')">Load</button>
+          <button class="sm" onclick="editProfile('${escapeHtml(p.id)}')">Edit</button>
+          ${!p.is_default ? `<button class="sm" onclick="makeDefaultProfile(${JSON.stringify(p.model_id).replace(/"/g,'&quot;')}, '${escapeHtml(p.id)}')">Set Default</button>` : ''}
+          <button class="danger sm" onclick="deleteProfile('${escapeHtml(p.id)}')">Delete</button>
+        </td>
+      </tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+async function launchProfile(pid) {
+  try {
+    const r = await api('api/instances/start', { method: 'POST', body: JSON.stringify({ profile: pid, exclusive: EXCLUSIVE_MODE }) });
+    LOG_INSTANCE_ID = r.instance.id;
+    toast(`Loaded profile '${pid}' on port ${r.instance.port}`);
+    await refreshInstances();
+  } catch (e) { toast(e.message, true); }
+}
+
+function editProfile(pid) {
+  const p = PROFILES.find(x => x.id === pid);
+  if (!p) return;
+  selectModel(p.model_id, p.params);
+  switchTab('models', document.querySelector('.tab-btn'));
+  toast(`Loaded '${p.name}' into editor`);
+}
+
+async function makeDefaultProfile(modelId, pid) {
+  try {
+    await api('api/profiles/default', { method: 'POST', body: JSON.stringify({ model_id: modelId, profile_id: pid }) });
+    toast(`Set '${pid}' as default`);
+    await loadModels(false);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function deleteProfile(pid) {
+  try {
+    await api(`api/profiles/${encodeURIComponent(pid)}`, { method: 'DELETE' });
+    toast(`Deleted profile '${pid}'`);
+    await loadModels(false);
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- Downloads with Disk Space Guard ---------- */
+
+async function inspectRepo() {
+  const repo = document.getElementById('hfRepoInput').value.trim();
+  if (!repo) return toast('Enter a Hugging Face repo (owner/name)', true);
+  const btn = document.getElementById('inspectRepoBtn');
+  btn.disabled = true;
+  try {
+    INSPECTED_REPO = await api(`api/downloads/inspect?repo=${encodeURIComponent(repo)}`);
+    renderInspectResult();
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
+function renderInspectResult() {
+  const r = INSPECTED_REPO;
+  const el = document.getElementById('repoInspectResult');
+  if (!r) { el.innerHTML = ''; return; }
+  el.innerHTML = `
+    <div class="notes" id="dlBudgetBanner">
+      <strong>${escapeHtml(r.repo_id)}</strong> · ${r.files.length} files (${r.total_gb} GiB total) ·
+      Usable disk headroom: <strong>${r.usable_gb} GiB</strong> (keeping ${r.min_free_gb} GiB free reserve).
+    </div>
+    <div style="max-height:280px; overflow:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:10px;">
+      <table><thead><tr><th style="width:36px;"><input type="checkbox" checked onchange="toggleAllRepoFiles(this.checked)" /></th><th>File</th><th>Size</th></tr></thead><tbody>
+        ${r.files.map((f, idx) => `<tr>
+          <td><input type="checkbox" class="dl-file-cb" data-idx="${idx}" checked onchange="updateDlSelection()" /></td>
+          <td class="mono" style="font-size:12px;">${escapeHtml(f.filename)}</td>
+          <td class="mono" style="font-size:12px;">${f.size_gb} GiB</td>
+        </tr>`).join('')}
+      </tbody></table>
+    </div>
+    <div class="actions">
+      <button class="primary" id="startDlBtn" onclick="startDownload()">Download Selected Files</button>
+      <span id="dlSelSummary" style="font-size:13px; color:var(--muted);"></span>
+    </div>`;
+  updateDlSelection();
+}
+
+function toggleAllRepoFiles(checked) {
+  document.querySelectorAll('.dl-file-cb').forEach(cb => { cb.checked = checked; });
+  updateDlSelection();
+}
+
+function updateDlSelection() {
+  if (!INSPECTED_REPO) return;
+  let bytes = 0, count = 0;
+  document.querySelectorAll('.dl-file-cb:checked').forEach(cb => {
+    const f = INSPECTED_REPO.files[+cb.dataset.idx];
+    if (f) { bytes += f.size_bytes; count++; }
+  });
+  const gb = (bytes / (1024 ** 3)).toFixed(2);
+  const fits = bytes <= INSPECTED_REPO.usable_bytes;
+  const sumEl = document.getElementById('dlSelSummary');
+  const btn = document.getElementById('startDlBtn');
+  if (!count) {
+    sumEl.textContent = 'Select at least one file.';
+    btn.disabled = true;
+  } else if (!fits) {
+    sumEl.innerHTML = `<span style="color:var(--red);">Selected ${gb} GiB exceeds usable headroom (${INSPECTED_REPO.usable_gb} GiB after ${INSPECTED_REPO.min_free_gb} GiB reserve).</span>`;
+    btn.disabled = true;
+  } else {
+    sumEl.innerHTML = `<span style="color:var(--green);">Selected ${count} file(s), ${gb} GiB — fits safely.</span>`;
+    btn.disabled = false;
+  }
+}
+
+async function startDownload() {
+  if (!INSPECTED_REPO) return;
+  const files = [];
+  document.querySelectorAll('.dl-file-cb:checked').forEach(cb => {
+    const f = INSPECTED_REPO.files[+cb.dataset.idx];
+    if (f) files.push(f.filename);
+  });
+  const subdir = document.getElementById('hfSubdirInput').value.trim() || null;
+  try {
+    const r = await api('api/downloads', {
+      method: 'POST',
+      body: JSON.stringify({ repo_id: INSPECTED_REPO.repo_id, files, target_subdir: subdir }),
+    });
+    toast(`Download started (${r.job.id})`);
+    await refreshDownloads();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function refreshDownloads() {
+  try {
+    const data = await api('api/downloads');
+    const el = document.getElementById('downloadJobsList');
+    const jobs = data.jobs || [];
+    if (!jobs.length) { el.innerHTML = '<div style="color:var(--muted); font-size:13px;">No downloads yet.</div>'; return; }
+    el.innerHTML = jobs.map(j => {
+      const cls = j.state === 'completed' ? 'green' : (j.state === 'downloading' ? 'blue' : (j.state === 'failed' ? 'red' : 'amber'));
+      const dlGb = (j.downloaded_bytes / (1024**3)).toFixed(2);
+      const totGb = (j.total_bytes / (1024**3)).toFixed(2);
+      return `<div class="card" style="margin-bottom:10px; background:var(--panel-2);">
+        <div class="section-head" style="margin-bottom:6px;">
+          <div><strong>${escapeHtml(j.repo_id)}</strong> <span class="pill ${cls}">${escapeHtml(j.state)}</span></div>
+          ${j.state === 'downloading' || j.state === 'queued' ? `<button class="danger sm" onclick="cancelDownload('${escapeHtml(j.id)}')">Cancel</button>` : ''}
+        </div>
+        <div class="metric-sub mono">${dlGb} / ${totGb} GiB (${j.pct}%) · ${j.speed_mb_s} MB/s · ${escapeHtml(j.current_file || j.target_dir)}</div>
+        ${j.error ? `<div style="color:var(--red); font-size:12.5px; margin-top:4px;">${escapeHtml(j.error)}</div>` : ''}
+        <div class="bar"><div style="width:${j.pct}%"></div></div>
+      </div>`;
+    }).join('');
+  } catch (_) {}
+}
+
+async function cancelDownload(jid) {
+  try {
+    await api(`api/downloads/${encodeURIComponent(jid)}/cancel`, { method: 'POST', body: '{}' });
+    toast('Download cancel requested');
+    await refreshDownloads();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- Scoped API Keys & Settings ---------- */
+
+function renderScopeCheckboxes() {
+  const scopes = AUTH.all_scopes && AUTH.all_scopes.length ? AUTH.all_scopes : ['models:read','models:run','models:profiles','models:download','keys:admin'];
+  document.getElementById('scopeChecks').innerHTML = scopes.map(s => `
+    <label class="check"><input type="checkbox" class="scope-cb" value="${escapeHtml(s)}" ${s === 'models:read' ? 'checked' : ''} /><span>${escapeHtml(s)}</span></label>`).join('');
+}
+
+async function createApiKey() {
+  const name = document.getElementById('newKeyName').value.trim();
+  const scopes = Array.from(document.querySelectorAll('.scope-cb:checked')).map(c => c.value);
+  if (!name) return toast('Enter a key label', true);
+  if (!scopes.length) return toast('Select at least one scope', true);
+  try {
+    const r = await api('api/keys', { method: 'POST', body: JSON.stringify({ name, scopes }) });
+    document.getElementById('newKeyName').value = '';
+    document.getElementById('newKeyReveal').innerHTML = `
+      <div class="token-reveal">
+        <strong>Copy this API key now — it will not be shown again:</strong>
+        <code>${escapeHtml(r.key.token)}</code>
+      </div>`;
+    await loadKeys();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function loadKeys() {
+  try {
+    const data = await api('api/keys');
+    const keys = data.keys || [];
+    const el = document.getElementById('keysTable');
+    if (!keys.length) { el.innerHTML = '<div style="color:var(--muted); font-size:13px;">No API keys created yet.</div>'; return; }
+    el.innerHTML = `<table><thead><tr><th>Name</th><th>Prefix</th><th>Scopes</th><th>Status</th><th>Action</th></tr></thead><tbody>
+      ${keys.map(k => `<tr>
+        <td><strong>${escapeHtml(k.name)}</strong></td>
+        <td class="mono">${escapeHtml(k.prefix)}</td>
+        <td>${(k.scopes || []).map(s => `<span class="tag">${escapeHtml(s)}</span>`).join(' ')}</td>
+        <td>${k.revoked ? '<span class="pill red">Revoked</span>' : '<span class="pill green">Active</span>'}</td>
+        <td>${k.revoked ? '' : `<button class="danger sm" onclick="revokeKey('${escapeHtml(k.id)}')">Revoke</button>`}</td>
+      </tr>`).join('')}</tbody></table>`;
+  } catch (e) { toast(e.message, true); }
+}
+
+async function revokeKey(kid) {
+  try {
+    await api(`api/keys/${encodeURIComponent(kid)}`, { method: 'DELETE' });
+    toast(`Revoked key ${kid}`);
+    await loadKeys();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function loadSettings() {
+  try {
+    const s = await api('api/settings');
+    document.getElementById('minFreeGbInput').value = s.min_free_gb;
+    document.getElementById('modelsDirLabel').textContent = `Models directory: ${s.models_dir}`;
+  } catch (_) {}
+}
+
+async function saveSettings() {
+  const val = parseFloat(document.getElementById('minFreeGbInput').value);
+  try {
+    const r = await api('api/settings', { method: 'PATCH', body: JSON.stringify({ min_free_gb: val }) });
+    toast(`Saved minimum free space limit: ${r.min_free_gb} GiB`);
+    await refreshInstances();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- Boot ---------- */
+
+(async function boot() {
+  try {
+    const res = await fetch('auth/status');
+    AUTH = await res.json();
+    if (!AUTH.authenticated) {
+      showLogin();
+      return;
+    }
+    document.getElementById('appView').style.display = 'block';
+    if (AUTH.user && AUTH.user.email) {
+      document.getElementById('userPill').textContent = AUTH.user.email;
+      document.getElementById('logoutBtn').style.display = 'inline-block';
+    } else {
+      document.getElementById('userPill').textContent = 'Local single-user';
+    }
+    renderScopeCheckboxes();
+    await refreshInstances();
+    await loadModels(false);
+    await refreshLogs();
+    setInterval(refreshInstances, 3500);
+    setInterval(refreshLogs, 4500);
+    setInterval(() => {
+      if (document.getElementById('tab-downloads').classList.contains('active')) refreshDownloads();
+    }, 2500);
+  } catch (e) {
+    toast(`Startup error: ${e.message}`, true);
+  }
+})();
+</script>
+</body>
+</html>
