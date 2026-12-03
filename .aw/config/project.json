@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "preset": "private-target",
+  "role": "target",
+  "placements": {
+    "system": "target-tracked",
+    "config_project": "target-tracked",
+    "config_local": "target-ignored",
+    "state_durable": "target-ignored",
+    "state_runtime": "target-ignored",
+    "records": "target-tracked"
+  },
+  "git_policies": {
+    "system": "target-git",
+    "config_project": "target-git",
+    "config_local": "ignored",
+    "state_durable": "ignored",
+    "state_runtime": "ignored",
+    "records": "target-git"
+  },
+  "enabled_hosts": [
+    "opencode",
+    "claude",
+    "antigravity"
+  ],
+  "non_secret_consent": {},
+  "delivery_mode": "tracked",
+  "records_backend": "repository",
+  "cutovers": {
+    "spec_id6": "2026-12-03",
+    "dependency_schema": "2026-12-03",
+    "carrier_obligations": "2026-12-03",
+    "setid_length": "2026-12-03",
+    "prompt_id6": "2026-12-03",
+    "walkthrough_id6": "2026-12-03",
+    "release_gate_at_rest": "2026-12-03",
+    "graduation_ready": "2026-12-03",
+    "spec_requirement_ids": "2026-12-03",
+    "ipd_begin_receipt": "2026-12-03",
+    "ipd_plan_format": "2026-12-03"
+  },
+  "metadata_schema": 1
+}
