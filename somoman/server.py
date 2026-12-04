@@ -52,6 +52,21 @@ class SomomanApp:
         self.instances = InstanceManager(cfg, self.profiles)
         self.downloads = DownloadManager(cfg)
 
+    def auto_start_default(self) -> None:
+        """Auto-load the configured startup profile if no model is already running."""
+        prof = self.profiles.get_startup_profile()
+        if not prof:
+            return
+        if self.instances.list_instances():
+            return
+        try:
+            inst = self.instances.start_instance(profile_id=prof["id"], exclusive=False)
+            sys.stdout.write(f"[startup] auto-loaded default profile '{prof['id']}' ({inst['model_name']} on {inst['device']} port {inst['port']})\n")
+            sys.stdout.flush()
+        except Exception as exc:
+            sys.stderr.write(f"[startup] failed to auto-load profile '{prof['id']}': {exc}\n")
+            sys.stderr.flush()
+
 
 def make_handler(app: SomomanApp) -> type[BaseHTTPRequestHandler]:
     class SomomanHandler(BaseHTTPRequestHandler):
@@ -421,6 +436,30 @@ def make_handler(app: SomomanApp) -> type[BaseHTTPRequestHandler]:
                     self._send_json({"ok": True, "stopped": iid})
                     return
 
+                if rel.startswith("/api/instances/") and rel.endswith("/make-default"):
+                    if not self._require("models:profiles", is_mutation=True):
+                        return
+                    iid = rel[len("/api/instances/"):-len("/make-default")]
+                    body = self._read_json()
+                    inst = next((i for i in app.instances.list_instances() if i["id"] == iid), None)
+                    if not inst:
+                        self._send_json({"ok": False, "error": f"Instance not found: {iid}"}, HTTPStatus.NOT_FOUND)
+                        return
+                    if not inst.get("model_id") or not inst.get("params"):
+                        self._send_json({"ok": False, "error": "Can only snapshot somoman-managed instances as default"}, HTTPStatus.BAD_REQUEST)
+                        return
+                    prof_name = str(body.get("name") or inst["params"].get("alias") or inst["model_name"]).strip()
+                    prof = app.profiles.upsert(
+                        model_id=inst["model_id"],
+                        params=inst["params"],
+                        name=prof_name,
+                        description=str(body.get("description") or "Saved from running instance"),
+                        set_default=True,
+                        set_startup=bool(body.get("set_startup", True)),
+                    )
+                    self._send_json({"ok": True, "profile": prof})
+                    return
+
                 if rel == "/api/profiles":
                     if not self._require("models:profiles", is_mutation=True):
                         return
@@ -431,6 +470,7 @@ def make_handler(app: SomomanApp) -> type[BaseHTTPRequestHandler]:
                         name=body.get("name"),
                         description=str(body.get("description") or ""),
                         set_default=bool(body.get("set_default", False)),
+                        set_startup=bool(body.get("set_startup", False)),
                     )
                     self._send_json({"ok": True, "profile": prof})
                     return
@@ -440,6 +480,14 @@ def make_handler(app: SomomanApp) -> type[BaseHTTPRequestHandler]:
                         return
                     body = self._read_json()
                     res = app.profiles.set_default(str(body.get("model_id") or ""), body.get("profile_id"))
+                    self._send_json({"ok": True, **res})
+                    return
+
+                if rel == "/api/profiles/startup":
+                    if not self._require("models:profiles", is_mutation=True):
+                        return
+                    body = self._read_json()
+                    res = app.profiles.set_startup_profile(body.get("profile_id"))
                     self._send_json({"ok": True, **res})
                     return
 

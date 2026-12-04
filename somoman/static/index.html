@@ -1086,7 +1086,8 @@ function renderEditor(m) {
     </div>
     <div class="save-prof-bar">
       <input type="text" id="saveProfName" placeholder="Profile name (e.g. fast-16-slots)" />
-      <label class="check" style="margin:0;"><input type="checkbox" id="saveProfDefault" checked /> Set as default</label>
+      <label class="check" style="margin:0;"><input type="checkbox" id="saveProfDefault" checked /> Model default</label>
+      <label class="check" style="margin:0;"><input type="checkbox" id="saveProfStartup" /> Auto-load on boot</label>
       <button class="sm" onclick="saveProfile()">Save Profile</button>
     </div>`;
 
@@ -1202,10 +1203,12 @@ function renderInstances() {
   }
   el.innerHTML = INSTANCES.map(a => {
     const cls = a.state === 'ready' ? 'green' : (a.state === 'loading' ? 'amber' : 'red');
-    const base = `http://${LAN_HOST}:${a.port}`;
-    const slots = a.slots_total != null ? ` · slots ${a.slots_busy ?? 0}/${a.slots_total}` : '';
-    const prof = a.profile ? ` · profile: ${a.profile}` : '';
-    return `<div class="card inst-row">
+      const base = window.location.protocol === 'https:' && Number(a.port) === 8080
+        ? `${window.location.origin}`
+        : `http://${LAN_HOST}:${a.port}`;
+      const slots = a.slots_total != null ? ` · slots ${a.slots_busy ?? 0}/${a.slots_total}` : '';
+      const prof = a.profile ? ` · profile: ${a.profile}` : '';
+      return `<div class="card inst-row">
       <div class="inst-meta">
         <div class="inst-title">
           <span class="pill ${cls}"><span class="dot"></span>${escapeHtml(String(a.state || '').toUpperCase())}</span>
@@ -1215,12 +1218,12 @@ function renderInstances() {
         </div>
         <div class="inst-links">
           <span>API: <a href="${base}/v1/models" target="_blank">${base}/v1</a></span>
-          <span>Web UI: <a href="${base}/" target="_blank">${base}/</a></span>
           <span style="color:var(--muted)">bound: ${escapeHtml(a.host)}:${a.port}</span>
         </div>
         <div class="inst-cmd">${escapeHtml(a.cmd || '')}</div>
       </div>
-      <div style="display:flex; gap:8px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        ${a.managed ? `<button class="sm" onclick="makeInstanceDefault('${escapeHtml(a.id)}')">Set as Default</button>` : ''}
         <button class="sm" onclick="LOG_INSTANCE_ID='${escapeHtml(a.id)}'; refreshLogs();">Logs</button>
         <button class="danger sm" onclick="stopInstance('${escapeHtml(a.id)}')">Stop</button>
       </div>
@@ -1244,13 +1247,33 @@ async function saveProfile() {
   if (!SELECTED_ID) return;
   const name = document.getElementById('saveProfName').value.trim();
   const setDefault = document.getElementById('saveProfDefault').checked;
+  const setStartup = document.getElementById('saveProfStartup').checked;
   try {
     const r = await api('api/profiles', {
       method: 'POST',
-      body: JSON.stringify({ model_id: SELECTED_ID, name: name || null, params: CURRENT_PARAMS, set_default: setDefault }),
+      body: JSON.stringify({ model_id: SELECTED_ID, name: name || null, params: CURRENT_PARAMS, set_default: setDefault, set_startup: setStartup }),
     });
     document.getElementById('saveProfName').value = '';
-    toast(`Saved profile '${r.profile.id}'${r.profile.is_default ? ' (default)' : ''}`);
+    toast(`Saved profile '${r.profile.id}'${r.profile.is_startup ? ' (startup default)' : (r.profile.is_default ? ' (default)' : '')}`);
+    await loadModels(false);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function makeInstanceDefault(iid) {
+  try {
+    const r = await api(`api/instances/${encodeURIComponent(iid)}/make-default`, {
+      method: 'POST',
+      body: JSON.stringify({ set_startup: true }),
+    });
+    toast(`Saved '${r.profile.id}' as model default & auto-load on boot`);
+    await loadModels(false);
+  } catch (e) { toast(e.message, true); }
+}
+
+async function setStartupProfile(pid) {
+  try {
+    await api('api/profiles/startup', { method: 'POST', body: JSON.stringify({ profile_id: pid }) });
+    toast(pid ? `Auto-load on boot set to '${pid}'` : 'Cleared auto-load on boot');
     await loadModels(false);
   } catch (e) { toast(e.message, true); }
 }
@@ -1275,14 +1298,15 @@ function renderProfilesTable() {
       const pr = p.params || {};
       const sum = pr.parallel ? `parallel=${pr.parallel}, ctx=${pr.ctx_size}` : `backend=${pr.backend || 'vulkan'}, ctx=${pr.ctx ?? 0}`;
       return `<tr>
-        <td><strong>${escapeHtml(p.name)}</strong> <span class="mono" style="color:var(--muted);font-size:11.5px;">(${escapeHtml(p.id)})</span> ${p.is_default ? '<span class="tag def">DEFAULT</span>' : ''}</td>
+        <td><strong>${escapeHtml(p.name)}</strong> <span class="mono" style="color:var(--muted);font-size:11.5px;">(${escapeHtml(p.id)})</span> ${p.is_default ? '<span class="tag def">MODEL DEFAULT</span>' : ''} ${p.is_startup ? '<span class="tag vision">AUTO-LOAD ON BOOT</span>' : ''}</td>
         <td class="mono" style="font-size:12px;">${escapeHtml(p.model_id)}</td>
         <td class="mono" style="font-size:12px;">${escapeHtml(pr.device || 'gpu:0')} :${pr.port || ''}</td>
         <td class="mono" style="font-size:12px;">${escapeHtml(sum)}</td>
         <td style="display:flex; gap:6px; flex-wrap:wrap;">
           <button class="primary sm" onclick="launchProfile('${escapeHtml(p.id)}')">Load</button>
           <button class="sm" onclick="editProfile('${escapeHtml(p.id)}')">Edit</button>
-          ${!p.is_default ? `<button class="sm" onclick="makeDefaultProfile(${JSON.stringify(p.model_id).replace(/"/g,'&quot;')}, '${escapeHtml(p.id)}')">Set Default</button>` : ''}
+          ${!p.is_default ? `<button class="sm" onclick="makeDefaultProfile(${JSON.stringify(p.model_id).replace(/"/g,'&quot;')}, '${escapeHtml(p.id)}')">Model Default</button>` : ''}
+          ${p.is_startup ? `<button class="sm" onclick="setStartupProfile(null)">Clear Boot</button>` : `<button class="sm" onclick="setStartupProfile('${escapeHtml(p.id)}')">Auto-Load on Boot</button>`}
           <button class="danger sm" onclick="deleteProfile('${escapeHtml(p.id)}')">Delete</button>
         </td>
       </tr>`;

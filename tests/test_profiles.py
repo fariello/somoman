@@ -41,3 +41,10 @@ def test_profile_lifecycle_and_defaults(tmp_path: Path) -> None:
     # Deleting default clears mapping
     assert store.delete("cpu-quiet") is True
     assert store.get_default_for_model("llama:qwen/qwen.gguf") is None
+
+    # Startup profile lifecycle
+    store.set_startup_profile("fast-16-slots")
+    assert store.get_startup_profile()["id"] == "fast-16-slots"
+    assert store.list_all()["startup_profile"] == "fast-16-slots"
+    store.delete("fast-16-slots")
+    assert store.get_startup_profile() is None

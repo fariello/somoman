@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import threading
 
 from .auth import ALL_SCOPES, ApiKeyStore
 from .config import load_config, normalize_base_path
@@ -14,29 +15,35 @@ from .server import create_server
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="somoman", description="Solo Model Manager — single-user local LLM manager")
-    ap.add_argument("--config", "-c", default=None, help="Path to config.toml")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--config", "-c", default=None, help="Path to config.toml")
+
+    ap = argparse.ArgumentParser(
+        prog="somoman",
+        description="Solo Model Manager — single-user local LLM manager",
+        parents=[common],
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p_serve = sub.add_parser("serve", help="Run the somoman web & API server")
+    p_serve = sub.add_parser("serve", help="Run the somoman web & API server", parents=[common])
     p_serve.add_argument("--host", default=None)
     p_serve.add_argument("--port", type=int, default=None)
     p_serve.add_argument("--base-path", default=None)
 
-    p_check = sub.add_parser("check", help="Print resolved config, hardware, and discovered models")
+    p_check = sub.add_parser("check", help="Print resolved config, hardware, and discovered models", parents=[common])
     p_check.add_argument("--json", action="store_true")
 
-    p_key = sub.add_parser("key", help="Manage scoped API keys")
+    p_key = sub.add_parser("key", help="Manage scoped API keys", parents=[common])
     key_sub = p_key.add_subparsers(dest="key_cmd", required=True)
-    p_kc = key_sub.add_parser("create", help="Create a new scoped API key")
+    p_kc = key_sub.add_parser("create", help="Create a new scoped API key", parents=[common])
     p_kc.add_argument("--name", required=True, help="Human-readable label for the key")
     p_kc.add_argument(
         "--scopes",
         required=True,
         help=f"Comma-separated scopes ({', '.join(ALL_SCOPES)}, or *)",
     )
-    key_sub.add_parser("list", help="List existing API keys")
-    p_kr = key_sub.add_parser("revoke", help="Revoke an API key by ID")
+    key_sub.add_parser("list", help="List existing API keys", parents=[common])
+    p_kr = key_sub.add_parser("revoke", help="Revoke an API key by ID", parents=[common])
     p_kr.add_argument("key_id")
 
     args = ap.parse_args(argv)
@@ -49,13 +56,14 @@ def main(argv: list[str] | None = None) -> int:
             cfg.server.port = args.port
         if args.base_path is not None:
             cfg.server.base_path = normalize_base_path(args.base_path)
-        httpd, _ = create_server(cfg)
+        httpd, app = create_server(cfg)
         print(
             f"somoman listening on http://{cfg.server.host}:{cfg.server.port}{cfg.server.base_path}/ "
             f"(web_auth={cfg.auth.web_mode}, api_key_required={cfg.auth.require_api_key}, "
             f"models_dir={cfg.storage.models_dir}, min_free_gb={cfg.storage.min_free_gb})",
             flush=True,
         )
+        threading.Thread(target=app.auto_start_default, daemon=True).start()
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:

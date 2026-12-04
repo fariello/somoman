@@ -109,6 +109,15 @@ def test_scoped_api_keys_and_google_session_and_ip_acl(live_server) -> None:
     assert res["profile"]["id"] == "fast-preset"
     assert res["profile"]["is_default"] is True
 
+    # 4b. Set startup auto-load profile
+    code, sres = _req(
+        f"{base}/api/profiles/startup",
+        method="POST",
+        headers={"Authorization": f"Bearer {prof_key}"},
+        body={"profile_id": "fast-preset"},
+    )
+    assert code == 200 and sres["startup_profile"] == "fast-preset"
+
     # 5. Google web session requires CSRF on mutations, succeeds with valid CSRF
     sess_tok, csrf = app.sessions.create("owner@example.com", "Owner")
     code, _ = _req(
