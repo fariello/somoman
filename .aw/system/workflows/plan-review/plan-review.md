@@ -96,6 +96,14 @@ sufficiency, truthful blocking-classification, or conceptual density per E-item)
 review below remains fully required and separate. A passing count-based size lint does NOT
 clear right-sizing; conceptual density must be evaluated in semantic review.
 
+### Tool-call and edit batching
+Keep review thoroughness unchanged while avoiding single-probe turn explosion:
+1. Load the step files for the assigned tier in one compound read or command instead of one file per turn.
+2. Batch multi-symbol, multi-file, and multi-artifact citation lookups (including `grep`, `sed`, and `aw show` queries) into 1-2 compound shell commands or a short read-only Python script instead of issuing one shell turn per symbol or file.
+3. Combine independent read-only tool calls in parallel when the host supports parallel tool use.
+4. Consolidate plan revisions into the smallest number of clean edits instead of applying 10-20 tiny sequential edits.
+5. Never skip a required check or citation lookup to save turns; batch the lookups instead.
+
 ## Review checklist
 
 For each eligible plan, execute the following steps in order. When recording findings, read and apply `steps/_findings.md`.
@@ -126,4 +134,4 @@ For each eligible plan, execute the following steps in order. When recording fin
      - Read and apply `steps/r7-cross-plan.md` across the entire Set.
 5. Read and apply `steps/s5-questions.md` to resolve open questions and escalate unfixed gating findings.
 6. Read and apply `steps/s6-rereview.md` to decide if an additional pass is needed (looping at most twice).
-7. Read and apply `steps/s7-finalize.md` to record the readiness, workflow history entry, commit, and final report.
+7. Read and apply `steps/s7-finalize.md` to record the review round (`aw reviews record`), status (`aw ipd set reviewed`), commit, and final report.
